@@ -1837,7 +1837,8 @@ function aggiornaRiepilogoVolume() {
   const dep = Object.keys(stato.scatole).filter(isDepositata);
   const [dv, dw] = [dep.reduce((a, k) => a + vol(k), 0), dep.reduce((a, k) => a + peso(k), 0)];
   const rigaDep = dep.length ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid #e2e8f0">📦 Già nel box storage (${dep.length}): <b>${fmt(dv, dw)}</b></div>` : '';
-  el.innerHTML = `📐 Totale da trasportare: <b>${fmt(tv, tw)}</b> <span style="color:#718096">(${conDati.length} contenitori con dati${note ? ', ' + note : ''})</span>${righe}${rigaSel}${rigaDep}`;
+  const rigaTot = dep.length ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid #e2e8f0">📊 Totale complessivo (casa + box): <b>${fmt(tv + dv, tw + dw)}</b></div>` : '';
+  el.innerHTML = `📐 Totale da trasportare: <b>${fmt(tv, tw)}</b> <span style="color:#718096">(${conDati.length} contenitori con dati${note ? ', ' + note : ''})</span>${righe}${rigaSel}${rigaDep}${rigaTot}`;
   el.style.display = 'block';
 }
 
