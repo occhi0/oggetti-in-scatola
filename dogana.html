@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Liste dogana – Oggetti in Scatola</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; background: #f0f4f8; color: #1a202c; }
+header { background: #2b6cb0; color: #fff; padding: 14px 16px; }
+header h1 { margin: 0; font-size: 1.15rem; }
+header a { color: #bee3f8; font-size: 0.85rem; }
+main { max-width: 760px; margin: 0 auto; padding: 12px; }
+.tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+.tab { flex: 1; padding: 10px; border: 2px solid #2b6cb0; background: #fff; color: #2b6cb0; border-radius: 10px; font-weight: 700; font-size: 0.95rem; cursor: pointer; }
+.tab.on { background: #2b6cb0; color: #fff; }
+.card { background: #fff; border-radius: 12px; padding: 12px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.card h2 { margin: 0 0 8px; font-size: 1rem; }
+.nota { color: #718096; font-size: 0.8rem; }
+.sel { display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin-top: 4px; background: #f7fafc; border-radius: 8px; font-size: 0.85rem; }
+.sel input { width: 20px; height: 20px; }
+.sel small { color: #718096; display: block; }
+.sezione { font-weight: 700; font-size: 0.78rem; text-transform: uppercase; letter-spacing: .4px; color: #2c5282; margin: 10px 0 2px; }
+.btn { padding: 9px 12px; border: 1px solid #2b6cb0; background: #fff; color: #2b6cb0; border-radius: 8px; font-weight: 700; font-size: 0.85rem; cursor: pointer; margin: 4px 4px 0 0; }
+.btn.pri { background: #2b6cb0; color: #fff; }
+.toggle { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; font-weight: 600; }
+.sw { width: 52px; height: 28px; border-radius: 14px; background: #c53030; position: relative; cursor: pointer; border: none; padding: 0; flex: none; }
+.sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; background: #fff; border-radius: 50%; transition: left .15s; }
+.sw.on { background: #2f855a; } .sw.on::after { left: 27px; }
+.doc { background: #fff; border-radius: 12px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.doc h1 { font-size: 1.15rem; margin: 0 0 2px; }
+.doc .sub { color: #4a5568; font-size: 0.82rem; margin-bottom: 8px; }
+.riepilogo { background: #edf2f7; border-radius: 8px; padding: 8px 10px; font-weight: 700; font-size: 0.9rem; margin-bottom: 10px; }
+.scat { margin-top: 12px; break-inside: avoid; }
+.scat h3 { margin: 0; padding: 6px 8px; background: #e2e8f0; border-radius: 6px 6px 0 0; font-size: 0.92rem; display: flex; justify-content: space-between; gap: 8px; }
+.scat h3 span { font-weight: 400; color: #4a5568; font-size: 0.8rem; white-space: nowrap; }
+table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+td { border: 1px solid #cbd5e0; padding: 4px 6px; vertical-align: top; }
+td.q { width: 28px; text-align: center; color: #718096; }
+td.v { width: 80px; text-align: right; white-space: nowrap; }
+.dentro { font-style: italic; background: #f7fafc; font-weight: 600; }
+.pe { background: #ddd; padding: 0 3px; font-weight: 700; }
+.vuoto { color: #a0aec0; text-align: center; padding: 20px; }
+@media print {
+  @page { size: A4 portrait; margin: 12mm; }
+  body { background: #fff; }
+  header, .tabs, .no-print { display: none !important; }
+  main { padding: 0; max-width: none; }
+  .doc { box-shadow: none; padding: 0; border-radius: 0; }
+  .scat h3 { background: #e5e5e5; }
+  td { border-color: #888; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>📋 Liste per la dogana</h1>
+  <a href="index.html">← Torna a Oggetti in Scatola</a>
+</header>
+<main>
+  <div class="tabs no-print">
+    <button class="tab on" id="tab-furgone" onclick="vai('furgone')">🚚 Furgone</button>
+    <button class="tab" id="tab-auto" onclick="vai('auto')">🚗 Auto</button>
+  </div>
+  <div class="card no-print" id="controlli"></div>
+  <div class="card no-print">
+    <div class="toggle"><button class="sw" id="sw-valore" onclick="toggleValore()" aria-label="Includi valore"></button><span>Includi valore (CHF)</span></div>
+  </div>
+  <div class="doc" id="doc"></div>
+  <div class="no-print" style="margin:12px 0 30px;"><button class="btn pri" onclick="window.print()">🖨️ Stampa / salva come PDF</button></div>
+</main>
+<script>
+const STORAGE_KEY = 'oggetti-in-scatola-v1';   // stessi dati dell'app principale (sola lettura)
+const SEL_KEY = 'dogana-selezione-v1';          // scelte di questa app
+const VAL_KEY = 'dogana-valore-v1';
+const BASE_CONT = 1000;
+const TIPI = { mobile: ['🗄️', 'Mobile'], cassapanca: ['🧰', 'Cassapanca'], cerchioni: ['🛞', 'Cerchioni'], altro: ['📦', 'Ingombrante'] };
+const SPECIALI = { auto: '🚗 Diretti in auto', fuori: '📤 Fuori scatola' };
+
+let stato = { scatole: {}, meta: {}, storage: { box: {} }, furgone: { keys: {} }, annidate: {} };
+let sel = { auto: {}, furgoneExtra: {} };
+let tab = 'furgone';
+let valore = true;
+
+function leggi() {
+  try { const r = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); if (r) stato = Object.assign({ scatole: {}, meta: {}, storage: { box: {} }, furgone: { keys: {} }, annidate: {} }, r); } catch (e) {}
+  if (!stato.storage) stato.storage = { box: {} };
+  if (!stato.storage.box) stato.storage.box = {};
+  if (!stato.furgone) stato.furgone = { keys: {} };
+  if (!stato.furgone.keys) stato.furgone.keys = {};
+  if (!stato.annidate) stato.annidate = {};
+  try { const s = JSON.parse(localStorage.getItem(SEL_KEY) || 'null'); if (s) sel = Object.assign({ auto: {}, furgoneExtra: {} }, s); } catch (e) {}
+  valore = localStorage.getItem(VAL_KEY) !== 'no';
+}
+function salvaSel() { try { localStorage.setItem(SEL_KEY, JSON.stringify(sel)); } catch (e) {} }
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const num0 = v => { const n = parseFloat(v); return (!isNaN(n) && n > 0) ? n : 0; };
+const kgTxt = v => v.toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' kg';
+const chf = v => 'CHF ' + v.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const isSpeciale = k => ['bozza', 'fuori', 'auto'].includes(k);
+const isAnnidata = k => !!stato.annidate[k];
+const figlie = k => Object.keys(stato.annidate).filter(f => String(stato.annidate[f]) === String(k)).sort((a, b) => Number(a) - Number(b));
+const isDep = k => !!(stato.storage.box[k] && stato.storage.box[k].dep);
+function nomeScatola(k) {
+  if (SPECIALI[k]) return SPECIALI[k];
+  const m = stato.meta[k] || {}, nome = (m.nome || '').trim();
+  if (m.tipo && TIPI[m.tipo]) return TIPI[m.tipo][0] + ' ' + (nome || TIPI[m.tipo][1]);
+  return 'Scatola ' + k + (nome ? ' – ' + nome : '');
+}
+function codice(k) { return (!isSpeciale(k) && Number(k) > BASE_CONT) ? 'C' + (Number(k) - BASE_CONT) : String(k); }
+const haContenuto = k => (stato.scatole[k] || []).length > 0 || num0((stato.meta[k] || {}).peso) > 0 || num0((stato.meta[k] || {}).lung) > 0;
+function candidate() {
+  return Object.keys(stato.scatole).filter(k => !isSpeciale(k) && !isAnnidata(k) && haContenuto(k)).sort((a, b) => Number(a) - Number(b));
+}
+function chiaviLista(t) {
+  if (t === 'furgone') {
+    const base = candidate().filter(k => stato.furgone.keys[k]);
+    const extra = Object.keys(SPECIALI).filter(k => sel.furgoneExtra[k] && (stato.scatole[k] || []).length);
+    return [...base, ...extra];
+  }
+  const base = candidate().filter(k => sel.auto[k]);
+  const extra = Object.keys(SPECIALI).filter(k => sel.auto[k] && (stato.scatole[k] || []).length);
+  return [...base, ...extra];
+}
+function vai(t) { tab = t; document.getElementById('tab-furgone').classList.toggle('on', t === 'furgone'); document.getElementById('tab-auto').classList.toggle('on', t === 'auto'); disegna(); }
+function toggleValore() { valore = !valore; try { localStorage.setItem(VAL_KEY, valore ? 'si' : 'no'); } catch (e) {} disegna(); }
+function setSel(grp, k, v) { if (v) sel[grp][k] = true; else delete sel[grp][k]; salvaSel(); disegna(); }
+function tutte(v) { candidate().concat(Object.keys(SPECIALI)).forEach(k => { if (v) sel.auto[k] = true; else delete sel.auto[k]; }); salvaSel(); disegna(); }
+
+function controlli() {
+  const el = document.getElementById('controlli');
+  if (tab === 'furgone') {
+    const n = candidate().filter(k => stato.furgone.keys[k]).length;
+    el.innerHTML = `<h2>🚚 Lista furgone</h2><div class="nota">Le scatole sono quelle scelte nel pannello <b>Furgone</b> dell'app principale (${n} scelte). Per cambiarle torna lì: questa lista si aggiorna da sola.</div>
+      <div class="sezione">Varie (aggiungi alla lista)</div>` + Object.keys(SPECIALI).map(k => `<label class="sel"><input type="checkbox" ${sel.furgoneExtra[k] ? 'checked' : ''} onchange="setSel('furgoneExtra','${k}',this.checked)" /><span>${esc(SPECIALI[k])}<small>${(stato.scatole[k] || []).length} oggetti</small></span></label>`).join('');
+    return;
+  }
+  const inFurg = k => !!stato.furgone.keys[k];
+  el.innerHTML = `<h2>🚗 Lista auto</h2><div class="nota">Scegli tu cosa va in auto. Una scatola già scelta per il furgone è segnata con 🚚.</div>
+    <div><button class="btn" onclick="tutte(true)">Seleziona tutte</button><button class="btn" onclick="tutte(false)">Deseleziona</button></div>
+    <div class="sezione">Varie</div>` + Object.keys(SPECIALI).map(k => `<label class="sel"><input type="checkbox" ${sel.auto[k] ? 'checked' : ''} onchange="setSel('auto','${k}',this.checked)" /><span>${esc(SPECIALI[k])}<small>${(stato.scatole[k] || []).length} oggetti</small></span></label>`).join('') +
+    `<div class="sezione">Scatole e contenitori</div>` + candidate().map(k => {
+      const m = stato.meta[k] || {}, kg = num0(m.peso);
+      return `<label class="sel"><input type="checkbox" ${sel.auto[k] ? 'checked' : ''} onchange="setSel('auto','${k}',this.checked)" /><span>${esc(nomeScatola(k))}<small>${kg ? kgTxt(kg) + ' · ' : ''}${(stato.scatole[k] || []).length} oggetti${isDep(k) ? ' · 📦 nel box' : ''}${inFurg(k) ? ' · 🚚 già nel furgone' : ''}</small></span></label>`;
+    }).join('');
+}
+function righeOggetti(ks) {
+  return (stato.scatole[ks] || []).map(o => `<tr><td class="q">•</td><td>${esc(o.nome)}${o.pericolo ? ' <span class="pe">⚠️ PERICOLO</span>' : ''}${o.categoria ? ' <span class="nota">(' + esc(o.categoria) + ')</span>' : ''}</td>${valore ? `<td class="v">${o.valore != null && !isNaN(o.valore) ? chf(Number(o.valore)) : '—'}</td>` : ''}</tr>`).join('');
+}
+function disegna() {
+  leggi2();
+  controlli();
+  const sw = document.getElementById('sw-valore'); sw.classList.toggle('on', valore);
+  const ks = chiaviLista(tab);
+  const doc = document.getElementById('doc');
+  const titolo = tab === 'furgone' ? 'Elenco masserizie – Furgone' : 'Elenco masserizie – Auto';
+  if (!ks.length) { doc.innerHTML = `<h1>${titolo}</h1><div class="vuoto">Nessuna scatola scelta.</div>`; return; }
+  let nOgg = 0, kgTot = 0, valTot = 0;
+  const blocchi = ks.map(k => {
+    const m = stato.meta[k] || {};
+    const sotto = figlie(k);
+    const kg = SPECIALI[k] ? 0 : num0(m.peso);
+    kgTot += kg;
+    const ogg = stato.scatole[k] || [];
+    let righe = righeOggetti(k);
+    nOgg += ogg.length; ogg.forEach(o => { if (o.valore != null && !isNaN(o.valore)) valTot += Number(o.valore); });
+    sotto.forEach(f => {
+      const og = stato.scatole[f] || [];
+      nOgg += og.length; og.forEach(o => { if (o.valore != null && !isNaN(o.valore)) valTot += Number(o.valore); });
+      righe += `<tr><td class="dentro" colspan="${valore ? 3 : 2}">📦 Dentro: ${esc(nomeScatola(f))}</td></tr>` + righeOggetti(f);
+    });
+    const dim = (num0(m.lung) && num0(m.prof) && num0(m.alt)) ? m.lung + '×' + m.prof + '×' + m.alt + ' cm' : '';
+    return `<div class="scat"><h3><b>${esc(SPECIALI[k] ? SPECIALI[k] : (Number(k) > BASE_CONT ? codice(k) + ' · ' : '') + nomeScatola(k))}</b><span>${[kg ? kgTxt(kg) : '', dim].filter(Boolean).join(' · ')}</span></h3>
+      <table>${righe || '<tr><td class="vuoto" colspan="3">Nessun oggetto</td></tr>'}</table></div>`;
+  }).join('');
+  const nScat = ks.filter(k => !SPECIALI[k]).length;
+  doc.innerHTML = `<h1>${titolo}</h1><div class="sub">${new Date().toLocaleDateString('it-IT')}</div>
+    <div class="riepilogo">${nScat} ${nScat === 1 ? 'scatola/contenitore' : 'scatole/contenitori'}${ks.length > nScat ? ' + varie' : ''} · ${nOgg} oggetti${kgTot ? ' · ' + kgTxt(kgTot) : ''}${valore && valTot ? ' · valore ' + chf(valTot) : ''}</div>${blocchi}`;
+}
+function leggi2() { leggi(); }
+window.addEventListener('storage', e => { if (!e.key || e.key === STORAGE_KEY) disegna(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) disegna(); });
+window.addEventListener('focus', disegna);
+disegna();
+</script>
+</body>
+</html>

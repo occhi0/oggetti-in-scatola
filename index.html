@@ -2495,7 +2495,7 @@ function renderFurgone(mantieniFocus) {
   el.innerHTML = `<summary>🚚 Furgone (${sel.length} su ${chiavi.length} · ${escH(fmtKg(kg))})</summary>
     <div style="margin-top:6px;">
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">Portata utile <input type="number" inputmode="decimal" min="0" value="${escH(String(stato.furgone.portata || ''))}" placeholder="kg" onchange="fgCap('portata', this.value)" /> kg · Cassone <input type="number" inputmode="decimal" min="0" step="0.1" value="${escH(String(stato.furgone.volume || ''))}" placeholder="m³" onchange="fgCap('volume', this.value)" /> m³ <small style="color:#718096">(facoltativi: servono solo per gli avvisi)</small></div>
-      <div><button class="fg-btn" onclick="fgTutte(true)">Seleziona tutte</button><button class="fg-btn" onclick="fgTutte(false)">Deseleziona</button><button class="fg-btn" onclick="fgStampa()">🖨️ Stampa elenco furgone</button></div>
+      <div><button class="fg-btn" onclick="fgTutte(true)">Seleziona tutte</button><button class="fg-btn" onclick="fgTutte(false)">Deseleziona</button><button class="fg-btn" onclick="fgStampa()">🖨️ Stampa elenco furgone</button><a class="fg-btn" href="dogana.html" style="display:inline-block;text-decoration:none;">📋 Liste dogana</a></div>
       ${righe}
       <div class="fg-tot">🚚 Nel furgone: ${sel.length} ${sel.length === 1 ? 'scatola' : 'scatole'} · ${escH(fmtKg(kg))}${lt ? ' · ' + escH(fmtLitri(lt)) : ''}${senza ? ' <small style="font-weight:400;color:#c05621">(' + senza + ' senza peso o misure)</small>' : ''}</div>
       ${avv}
