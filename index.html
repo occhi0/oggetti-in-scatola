@@ -1051,6 +1051,7 @@ function labelScatola(key) {
   if (key === 'bozza') return '📝 Bozza / Da valutare';
   const nome = (typeof stato !== 'undefined' && stato.meta && stato.meta[key] && stato.meta[key].nome) ? stato.meta[key].nome.trim() : '';
   const t = tipoInfo(key);
+  if (isContenitore(key)) return `${t.ico} ${nome || t.n}`;
   return `${t.ico} ${t.n} ${key}${nome ? ' – ' + nome : ''}`;
 }
 const TIPI = { '': { ico: '🧳', n: 'Scatola' }, mobile: { ico: '🗄️', n: 'Mobile' }, cassapanca: { ico: '🧰', n: 'Cassapanca' }, cerchioni: { ico: '🛞', n: 'Cerchioni' }, altro: { ico: '📦', n: 'Ingombrante' } };
@@ -2298,7 +2299,7 @@ function aggiornaUIInterna() {
           <input type="checkbox" class="checkbox-scatola" data-num="${num}" ${selezionate.has(num) ? 'checked' : ''} onclick="event.stopPropagation(); toggleSelezione(${chiaveJs})" />
           <div>
             <div class="scatola-titolo">${labelScatola(num)}${isAttiva ? ' ✏️' : ''}</div>
-            <div class="scatola-info">${oggetti.length === 1 ? '1 oggetto' : `${oggetti.length} oggetti`}</div>
+            ${(oggetti.length === 0 && isContenitore(num)) ? '' : `<div class="scatola-info">${oggetti.length === 1 ? '1 oggetto' : `${oggetti.length} oggetti`}</div>`}
             <div class="scatola-badges">
               
               ${meta.stanza ? `<span class="badge badge-stanza">📍 ${meta.stanza}</span>` : ''}
@@ -2318,7 +2319,7 @@ function aggiornaUIInterna() {
       </div>
       <div class="scatola-oggetti" id="oggetti-${num}">
         ${oggetti.length === 0
-          ? '<div class="nessun-oggetto">Nessun oggetto</div>'
+          ? (isContenitore(num) ? '<div class="nessun-oggetto">Contenitore senza oggetti (conta solo peso e misure)</div>' : '<div class="nessun-oggetto">Nessun oggetto</div>')
           : oggetti.map((o, idx) => `
             <div class="oggetto-item ${chipDoppione(num, idx).cls}">
               <div>
