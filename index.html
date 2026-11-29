@@ -868,7 +868,9 @@ function aggiornaDimUI() {
 document.getElementById('tipo-scatola').addEventListener('change', e => {
   if (!stato.meta[stato.scatolaAttiva]) stato.meta[stato.scatolaAttiva] = {};
   stato.meta[stato.scatolaAttiva].tipo = e.target.value;
+  if (!e.target.value && isChiaveCont(stato.scatolaAttiva)) rekeyScatola(stato.scatolaAttiva, prossimoNumeroScatola());
   salvaDati();
+  caricaMetaAttiva();
   aggiornaUI();
 });
 document.getElementById('nome-scatola').addEventListener('input', e => {
@@ -1226,8 +1228,7 @@ document.getElementById('btn-diretti-auto').addEventListener('click', () => {
 document.getElementById('btn-nuovo-contenitore').addEventListener('click', apriContenitore);
 document.addEventListener('change', e => { if (e.target && e.target.id === 'cont-tipo') document.getElementById('cont-nome').value = NOMI_PREDEF[e.target.value] || ''; });
 document.getElementById('btn-nuova-scatola').addEventListener('click', () => {
-  const numeriEsistenti = Object.keys(stato.scatole).filter(k => !isChiaveSpeciale(k)).map(Number);
-  const nuovoNum = Math.max(...numeriEsistenti, 0) + 1;
+  const nuovoNum = prossimoNumeroScatola();
   stato.scatolaAttiva = nuovoNum;
   stato.scatole[nuovoNum] = [];
   stato.meta[nuovoNum] = { viaggio: '', stanza: '' };
@@ -1509,8 +1510,8 @@ function stampaEtichette() {
     const tipi = [...new Set(per.map(o => PERICOLI[o.pericolo].ico + ' ' + PERICOLI[o.pericolo].n))];
     return `<section>
 ${per.length ? `<div class="pericolo">PERICOLO: ${tipi.join(' · ')}</div>` : ''}
-<div class="lbl">SCATOLA</div>
-<div class="num">${escH(k)}</div>
+<div class="lbl">${isChiaveCont(k) ? escH(tipoInfo(k).n.toUpperCase()) : 'SCATOLA'}</div>
+<div class="num">${escH(codiceScatola(k))}</div>
 ${nome ? `<div class="nome">${escH(nome)}</div>` : ''}
 <div class="peso">${w ? escH(fmtKg(w)) : 'Peso: ________ kg'}</div>
 </section>`;
@@ -1564,8 +1565,8 @@ function stampaListaScatole() {
     const dove = isDepositata(k) ? 'Box storage' : (m.stanza === 'auto' ? 'Auto' : 'Casa');
     const per = pericolosiInBox(k).length;
     const nome = ((isContenitore(k) ? tipoInfo(k).ico + ' ' + tipoInfo(k).n + (m.nome ? ': ' : '') : '') + (m.nome || '').trim() + (figlieDi(k).length ? ' (contiene ' + figlieDi(k).join(' e ') + ')' : '')).trim();
-    if (solo) return `<tr><td class="n">${escH(k)}</td><td class="r">${kg ? escH(fmtKg(kg)) : '—'}</td><td class="r">${fmtDim(m) ? escH(fmtDim(m)) : '—'}</td></tr>`;
-    return `<tr><td class="n">${escH(k)}</td><td>${escH(nome)}${per ? ' <b class="pe">⚠️ PERICOLO</b>' : ''}</td><td class="r">${kg ? escH(fmtKg(kg)) : '—'}</td><td class="r">${fmtDim(m) ? escH(fmtDim(m)) : '—'}</td><td class="ck">☐</td><td class="ck">☐</td><td class="d">${escH(dove)}</td></tr>`;
+    if (solo) return `<tr><td class="n">${escH(codiceScatola(k))}</td><td class="r">${kg ? escH(fmtKg(kg)) : '—'}</td><td class="r">${fmtDim(m) ? escH(fmtDim(m)) : '—'}</td></tr>`;
+    return `<tr><td class="n">${escH(codiceScatola(k))}</td><td>${escH(nome)}${per ? ' <b class="pe">⚠️ PERICOLO</b>' : ''}</td><td class="r">${kg ? escH(fmtKg(kg)) : '—'}</td><td class="r">${fmtDim(m) ? escH(fmtDim(m)) : '—'}</td><td class="ck">☐</td><td class="ck">☐</td><td class="d">${escH(dove)}</td></tr>`;
   }).join('');
   const html = `<!DOCTYPE html><html lang="it"><head><meta charset="UTF-8"/><title>Lista scatole</title>
 <style>
@@ -2112,7 +2113,7 @@ function psMettiInBox(keys) {
     const lib = Object.keys(stato.scatole).filter(k => !isChiaveSpeciale(k) && !isDepositata(k) && !isAnnidata(k)).map(Number).sort((a, b) => b - a);
     if (lib.length) stato.scatolaAttiva = lib[0];
     else {
-      const nuovoNum = Math.max(...Object.keys(stato.scatole).filter(k => !isChiaveSpeciale(k)).map(Number), 0) + 1;
+      const nuovoNum = prossimoNumeroScatola();
       stato.scatolaAttiva = nuovoNum; stato.scatole[nuovoNum] = []; stato.meta[nuovoNum] = { viaggio: '', stanza: '' };
     }
     caricaMetaAttiva();
@@ -2249,7 +2250,7 @@ function aggiornaUIInterna() {
   renderPericolosi();
   aggiornaCategorieSuggerite();
   const numeroEl = document.getElementById('numero-scatola');
-  if (isChiaveSpeciale(stato.scatolaAttiva)) {
+  if (isChiaveSpeciale(stato.scatolaAttiva) || isChiaveCont(stato.scatolaAttiva)) {
     numeroEl.textContent = labelScatola(stato.scatolaAttiva);
     numeroEl.classList.add('testo');
   } else {
@@ -2370,10 +2371,38 @@ function aggiornaUIInterna() {
 
 
 
+
+// ── CONTENITORI: numerazione separata (chiavi 1001, 1002…, mostrate come C1, C2…) così non consumano numeri di scatola ──
+const BASE_CONT = 1000;
+function isChiaveCont(k) { return !isChiaveSpeciale(k) && Number(k) > BASE_CONT; }
+function codiceScatola(k) { return isChiaveCont(k) ? 'C' + (Number(k) - BASE_CONT) : String(k); }
+function prossimoNumeroScatola() { return Math.max(0, ...Object.keys(stato.scatole).filter(k => !isChiaveSpeciale(k) && !isChiaveCont(k)).map(Number)) + 1; }
+function prossimaChiaveCont() { return Math.max(BASE_CONT, ...Object.keys(stato.scatole).filter(k => isChiaveCont(k)).map(Number)) + 1; }
+function rekeyScatola(a, b) {
+  a = String(a); b = String(b);
+  const mv = (o) => { if (o && Object.prototype.hasOwnProperty.call(o, a)) { o[b] = o[a]; delete o[a]; } };
+  mv(stato.scatole); mv(stato.meta); mv(stato.bloccate); mv(stato.storage.box);
+  stato.storage.fisse = (stato.storage.fisse || []).map(c => ({ g: c.g, keys: c.keys.map(x => String(x) === a ? (typeof x === 'number' ? Number(b) : b) : x) }));
+  const nuoveAnn = {};
+  Object.keys(stato.annidate || {}).forEach(f => { const m = stato.annidate[f]; nuoveAnn[String(f) === a ? b : f] = String(m) === a ? b : m; });
+  stato.annidate = nuoveAnn;
+  const nuoveIg = {};
+  Object.keys(stato.ignoraDup || {}).forEach(pk => { nuoveIg[pk.split('||').map(x => x === a ? b : x).sort().join('||')] = stato.ignoraDup[pk]; });
+  stato.ignoraDup = nuoveIg;
+  if (String(stato.scatolaAttiva) === a) stato.scatolaAttiva = Number(b);
+}
+function migraContenitori() {
+  const daMigrare = Object.keys(stato.scatole).filter(k => !isChiaveSpeciale(k) && Number(k) < BASE_CONT && stato.meta[k] && stato.meta[k].tipo && TIPI[stato.meta[k].tipo]).sort((x, y) => Number(x) - Number(y));
+  if (!daMigrare.length) return;
+  try { localStorage.setItem('oggetti-in-scatola-v1-pre-contenitori', JSON.stringify(stato)); } catch (e) {}
+  daMigrare.forEach(k => rekeyScatola(k, prossimaChiaveCont()));
+  salvaDati();
+}
+
 // ── CONTENITORI (cassapanca, cerchioni, mobili…) ─────────────────────────────
 const NOMI_PREDEF = { mobile: 'BESTÅ', cassapanca: 'Cassapanca', cerchioni: 'Cerchioni', altro: '' };
 function apriContenitore() {
-  const num = Object.keys(stato.scatole).filter(k => !isChiaveSpeciale(k) && !isContenitore(k) && !isAnnidata(k)).sort((a, b) => Number(a) - Number(b));
+  const num = Object.keys(stato.scatole).filter(k => !isChiaveSpeciale(k) && !isChiaveCont(k) && !isAnnidata(k)).sort((a, b) => Number(a) - Number(b));
   document.getElementById('cont-tipo').value = 'cerchioni';
   document.getElementById('cont-nome').value = NOMI_PREDEF.cerchioni;
   document.getElementById('cont-dove').innerHTML = '<option value="">➕ Nuovo contenitore</option>' + num.map(k => `<option value="${k}">${escH(labelScatola(k))} (trasforma questa)</option>`).join('');
@@ -2386,15 +2415,20 @@ function confermaContenitore() {
   const dove = document.getElementById('cont-dove').value;
   let k = dove;
   if (!k) {
-    const n = Object.keys(stato.scatole).filter(x => !isChiaveSpeciale(x)).map(Number);
-    k = String(Math.max(...n, 0) + 1);
+    k = String(prossimaChiaveCont());
     stato.scatole[k] = [];
     stato.meta[k] = { viaggio: '', stanza: '' };
+  } else {
+    const nuova = String(prossimaChiaveCont());
+    if (!stato.meta[k]) stato.meta[k] = { viaggio: '', stanza: '' };
+    stato.meta[k].tipo = tipo;
+    rekeyScatola(k, nuova);
+    k = nuova;
   }
   if (!stato.meta[k]) stato.meta[k] = { viaggio: '', stanza: '' };
   stato.meta[k].tipo = tipo;
   if (nome && (!dove || !(stato.meta[k].nome || '').trim() || confirm('Sostituire il nome "' + stato.meta[k].nome + '" con "' + nome + '"?'))) stato.meta[k].nome = nome;
-  stato.scatolaAttiva = isNaN(k) ? k : Number(k);
+  stato.scatolaAttiva = Number(k);
   salvaDati(); chiudiContenitore(); caricaMetaAttiva(); aggiornaUI();
   mostraToast(`${tipoInfo(k).ico} ${labelScatola(k)} pronto: inserisci peso e misure`);
 }
@@ -2431,6 +2465,8 @@ function estraiScatola(figlia) {
   salvaDati(); aggiornaUI();
   mostraToast(`↩️ ${labelScatola(figlia)} estratta: torna nell'elenco`);
 }
+
+migraContenitori();
 
 // ── INIT ──────────────────────────────────────────────────────────────────────
 caricaMetaAttiva();
