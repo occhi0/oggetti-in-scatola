@@ -499,6 +499,7 @@ footer {
     <button id="btn-bozza" style="background:white; color:#2b6cb0; border:none; border-radius:8px; padding:8px 12px; font-size:0.85rem; font-weight:700; cursor:pointer; white-space:nowrap;">📝 Bozza</button>
     <button id="btn-fuori-scatola" style="background:white; color:#2b6cb0; border:none; border-radius:8px; padding:8px 12px; font-size:0.85rem; font-weight:700; cursor:pointer; white-space:nowrap;">📤 Fuori scatola</button>
     <button id="btn-diretti-auto" style="background:white; color:#2b6cb0; border:none; border-radius:8px; padding:8px 12px; font-size:0.85rem; font-weight:700; cursor:pointer; white-space:nowrap;">🚗 Diretti in auto</button>
+    <button id="btn-nuovo-contenitore" style="background:#fff;color:#2b6cb0;border:none;border-radius:8px;padding:8px 12px;font-size:0.85rem;font-weight:700;cursor:pointer;white-space:nowrap;">🗄️ + Contenitore</button>
     <button id="btn-nuova-scatola">+ Nuova scatola</button>
   </div>
 </header>
@@ -859,6 +860,7 @@ function aggiornaDimUI() {
   document.getElementById('nome-row').style.display = isChiaveSpeciale(stato.scatolaAttiva) ? 'none' : 'block';
   document.getElementById('nome-scatola').value = (stato.meta[stato.scatolaAttiva] && stato.meta[stato.scatolaAttiva].nome) || '';
   document.getElementById('tipo-scatola').value = (stato.meta[stato.scatolaAttiva] && stato.meta[stato.scatolaAttiva].tipo) || '';
+  document.getElementById('tipo-scatola').style.display = isContenitore(stato.scatolaAttiva) ? '' : 'none';
   const v = volumeLitri(stato.meta[stato.scatolaAttiva]);
   const w = pesoKg(stato.meta[stato.scatolaAttiva]);
   document.getElementById('dim-volume').textContent = [v ? `📐 Volume: ${fmtLitri(v)}` : '', w ? `⚖️ Peso: ${fmtKg(w)}` : ''].filter(Boolean).join('  ·  ');
@@ -1221,6 +1223,8 @@ document.getElementById('btn-diretti-auto').addEventListener('click', () => {
 });
 
 // ── NUOVA SCATOLA ───────────────────────────────────────────────────────────────
+document.getElementById('btn-nuovo-contenitore').addEventListener('click', apriContenitore);
+document.addEventListener('change', e => { if (e.target && e.target.id === 'cont-tipo') document.getElementById('cont-nome').value = NOMI_PREDEF[e.target.value] || ''; });
 document.getElementById('btn-nuova-scatola').addEventListener('click', () => {
   const numeriEsistenti = Object.keys(stato.scatole).filter(k => !isChiaveSpeciale(k)).map(Number);
   const nuovoNum = Math.max(...numeriEsistenti, 0) + 1;
@@ -2365,6 +2369,36 @@ function aggiornaUIInterna() {
 }
 
 
+
+// ── CONTENITORI (cassapanca, cerchioni, mobili…) ─────────────────────────────
+const NOMI_PREDEF = { mobile: 'BESTÅ', cassapanca: 'Cassapanca', cerchioni: 'Cerchioni', altro: '' };
+function apriContenitore() {
+  const num = Object.keys(stato.scatole).filter(k => !isChiaveSpeciale(k) && !isContenitore(k) && !isAnnidata(k)).sort((a, b) => Number(a) - Number(b));
+  document.getElementById('cont-tipo').value = 'cerchioni';
+  document.getElementById('cont-nome').value = NOMI_PREDEF.cerchioni;
+  document.getElementById('cont-dove').innerHTML = '<option value="">➕ Nuovo contenitore</option>' + num.map(k => `<option value="${k}">${escH(labelScatola(k))} (trasforma questa)</option>`).join('');
+  document.getElementById('cont-modal').style.display = 'flex';
+}
+function chiudiContenitore() { document.getElementById('cont-modal').style.display = 'none'; }
+function confermaContenitore() {
+  const tipo = document.getElementById('cont-tipo').value;
+  const nome = document.getElementById('cont-nome').value.trim();
+  const dove = document.getElementById('cont-dove').value;
+  let k = dove;
+  if (!k) {
+    const n = Object.keys(stato.scatole).filter(x => !isChiaveSpeciale(x)).map(Number);
+    k = String(Math.max(...n, 0) + 1);
+    stato.scatole[k] = [];
+    stato.meta[k] = { viaggio: '', stanza: '' };
+  }
+  if (!stato.meta[k]) stato.meta[k] = { viaggio: '', stanza: '' };
+  stato.meta[k].tipo = tipo;
+  if (nome && (!dove || !(stato.meta[k].nome || '').trim() || confirm('Sostituire il nome "' + stato.meta[k].nome + '" con "' + nome + '"?'))) stato.meta[k].nome = nome;
+  stato.scatolaAttiva = isNaN(k) ? k : Number(k);
+  salvaDati(); chiudiContenitore(); caricaMetaAttiva(); aggiornaUI();
+  mostraToast(`${tipoInfo(k).ico} ${labelScatola(k)} pronto: inserisci peso e misure`);
+}
+
 // ── ANNIDAMENTO: scatole messe dentro un'altra scatola (non contano né compaiono due volte) ──
 function annidaHtml(num) {
   const figlie = figlieDi(num);
@@ -2403,5 +2437,14 @@ caricaMetaAttiva();
 aggiornaUI();
 </script>
 
+<div id="cont-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;align-items:center;justify-content:center;padding:16px;">
+  <div style="background:#fff;border-radius:14px;padding:16px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:10px;">
+    <b style="font-size:1.05rem;">🗄️ Nuovo contenitore</b>
+    <label>Tipo<select id="cont-tipo" class="meta-input" style="width:100%;"><option value="mobile">🗄️ Mobile (es. BESTÅ)</option><option value="cassapanca">🧰 Cassapanca</option><option value="cerchioni">🛞 Cerchioni</option><option value="altro">📦 Altro ingombrante</option></select></label>
+    <label>Nome<input type="text" id="cont-nome" class="meta-input" maxlength="40" style="width:100%;" /></label>
+    <label>Crea come<select id="cont-dove" class="meta-input" style="width:100%;"></select></label>
+    <div style="display:flex;gap:8px;justify-content:flex-end;"><button onclick="chiudiContenitore()" style="padding:8px 14px;border:1px solid #cbd5e0;background:#fff;border-radius:8px;">Annulla</button><button onclick="confermaContenitore()" style="padding:8px 14px;border:none;background:#2b6cb0;color:#fff;border-radius:8px;font-weight:700;">Crea</button></div>
+  </div>
+</div>
 </body>
 </html>
