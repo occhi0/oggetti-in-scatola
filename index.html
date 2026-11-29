@@ -1575,7 +1575,7 @@ function stampaListaScatole() {
     const m = stato.meta[k] || {};
     const kg = pesoKg(m), l = volumeLitri(m);
     totKg += kg; totL += l; if (!kg) senzaPeso++;
-    const dove = isDepositata(k) ? 'Box storage' : (inFurgone(k) ? 'Furgone' : (m.stanza === 'auto' ? 'Auto' : 'Casa'));
+    const dove = inFurgone(k) ? (isDepositata(k) ? 'Furgone (dal box)' : 'Furgone') : isDepositata(k) ? 'Box storage' : (m.stanza === 'auto' ? 'Auto' : 'Casa');
     const per = pericolosiInBox(k).length;
     const nome = ((isContenitore(k) ? tipoInfo(k).ico + ' ' + tipoInfo(k).n + (m.nome ? ': ' : '') : '') + (m.nome || '').trim() + (figlieDi(k).length ? ' (contiene ' + figlieDi(k).join(' e ') + ')' : '')).trim();
     if (solo) return `<tr><td class="n">${escH(codiceScatola(k))}</td><td class="r">${kg ? escH(fmtKg(kg)) : '—'}</td><td class="r">${fmtDim(m) ? escH(fmtDim(m)) : '—'}</td></tr>`;
@@ -2452,9 +2452,10 @@ function confermaContenitore() {
 function inFurgone(k) { return !!(stato.furgone && stato.furgone.keys[k]); }
 function fgChiavi() {
   return Object.keys(stato.scatole)
-    .filter(k => !isChiaveSpeciale(k) && !isDepositata(k) && !isAnnidata(k) && haContenuto(k) && (stato.meta[k] || {}).stanza !== 'auto')
+    .filter(k => !isChiaveSpeciale(k) && !isAnnidata(k) && haContenuto(k) && (isDepositata(k) || (stato.meta[k] || {}).stanza !== 'auto'))
     .sort((a, b) => Number(a) - Number(b));
 }
+function fgGruppo(dep, v) { fgChiavi().filter(k => isDepositata(k) === dep).forEach(k => { if (v) stato.furgone.keys[k] = true; else delete stato.furgone.keys[k]; }); salvaDati(); renderFurgone(); }
 function fgToggle(k, v) { if (v) stato.furgone.keys[k] = true; else delete stato.furgone.keys[k]; salvaDati(); renderFurgone(); }
 function fgTutte(v) { fgChiavi().forEach(k => { if (v) stato.furgone.keys[k] = true; else delete stato.furgone.keys[k]; }); salvaDati(); renderFurgone(); }
 function fgCap(campo, val) { stato.furgone[campo] = val; salvaDati(); renderFurgone(true); }
@@ -2481,11 +2482,15 @@ function renderFurgone(mantieniFocus) {
   else if (portata && sel.length) avv += `<div class="fg-ok">✅ Peso entro la portata (restano ${escH(fmtKg(portata - kg))})</div>`;
   if (volCap && lt > volCap) avv += `<div class="fg-avv">⚠️ Volume oltre il cassone: ${escH(fmtLitri(lt))} su ${escH(fmtLitri(volCap))}</div>`;
   else if (volCap && sel.length) avv += `<div class="fg-ok">✅ Volume entro il cassone (restano ${escH(fmtLitri(volCap - lt))}, somma dei volumi: non conta gli spazi vuoti)</div>`;
-  const righe = chiavi.map(k => {
+  const riga = k => {
     const m = stato.meta[k] || {};
     const info = [fmtDim(m), pesoKg(m) ? fmtKg(pesoKg(m)) : '⚠️ senza peso'].filter(Boolean).join(' · ');
     return `<label class="fg-row"><input type="checkbox" ${inFurgone(k) ? 'checked' : ''} onchange="fgToggle('${k}', this.checked)" /><span class="fg-n">${escH(labelScatola(k))}<small>${escH(info)}</small></span></label>`;
-  }).join('');
+  };
+  const aCasa = chiavi.filter(k => !isDepositata(k)), nelBox = chiavi.filter(k => isDepositata(k));
+  const parz = ks => { const x = ks.filter(inFurgone); return x.length + ' su ' + ks.length + ' · ' + fmtKg(x.reduce((a, k) => a + pesoKg(stato.meta[k]), 0)); };
+  const sez = (tit, ks, dep) => ks.length ? `<div style="font-weight:700;margin-top:10px;color:#7b341e;">${tit} (${escH(parz(ks))})</div><div><button class="fg-btn" onclick="fgGruppo(${dep}, true)">Tutte</button><button class="fg-btn" onclick="fgGruppo(${dep}, false)">Nessuna</button></div>${ks.map(riga).join('')}` : '';
+  const righe = sez('🏠 A casa', aCasa, false) + sez('📦 Già nel box storage', nelBox, true);
   const aperto = el.open;
   el.innerHTML = `<summary>🚚 Furgone (${sel.length} su ${chiavi.length} · ${escH(fmtKg(kg))})</summary>
     <div style="margin-top:6px;">
