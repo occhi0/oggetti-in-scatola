@@ -537,7 +537,7 @@ footer {
       </select>
       <input type="text" id="stanza-input" class="meta-input" placeholder="Destinazione…" list="stanze-suggerite" />
     </div>
-    <div id="nome-row" style="margin-top:10px;"><input type="text" id="nome-scatola" class="meta-input" maxlength="40" placeholder="Nome scatola (opzionale, es. Cassapanca)" style="width:100%;max-width:340px;" /></div>
+    <div id="nome-row" style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><select id="tipo-scatola" class="meta-input" style="max-width:190px;"><option value="">🧳 Scatola</option><option value="mobile">🗄️ Mobile (es. BESTÅ)</option><option value="cassapanca">🧰 Cassapanca</option><option value="cerchioni">🛞 Cerchioni</option><option value="altro">📦 Altro ingombrante</option></select><input type="text" id="nome-scatola" class="meta-input" maxlength="40" placeholder="Nome (opzionale, es. BESTÅ bianco)" style="flex:1;min-width:150px;max-width:340px;" /></div>
     <div id="dim-row">
       <input type="number" id="dim-l" inputmode="decimal" min="0" step="0.1" placeholder="Largh." />
       <span class="x">×</span>
@@ -858,10 +858,17 @@ function aggiornaDimUI() {
   document.getElementById('dim-row').style.display = 'flex';
   document.getElementById('nome-row').style.display = isChiaveSpeciale(stato.scatolaAttiva) ? 'none' : 'block';
   document.getElementById('nome-scatola').value = (stato.meta[stato.scatolaAttiva] && stato.meta[stato.scatolaAttiva].nome) || '';
+  document.getElementById('tipo-scatola').value = (stato.meta[stato.scatolaAttiva] && stato.meta[stato.scatolaAttiva].tipo) || '';
   const v = volumeLitri(stato.meta[stato.scatolaAttiva]);
   const w = pesoKg(stato.meta[stato.scatolaAttiva]);
   document.getElementById('dim-volume').textContent = [v ? `📐 Volume: ${fmtLitri(v)}` : '', w ? `⚖️ Peso: ${fmtKg(w)}` : ''].filter(Boolean).join('  ·  ');
 }
+document.getElementById('tipo-scatola').addEventListener('change', e => {
+  if (!stato.meta[stato.scatolaAttiva]) stato.meta[stato.scatolaAttiva] = {};
+  stato.meta[stato.scatolaAttiva].tipo = e.target.value;
+  salvaDati();
+  aggiornaUI();
+});
 document.getElementById('nome-scatola').addEventListener('input', e => {
   if (!stato.meta[stato.scatolaAttiva]) stato.meta[stato.scatolaAttiva] = {};
   stato.meta[stato.scatolaAttiva].nome = e.target.value;
@@ -1043,8 +1050,15 @@ function labelScatola(key) {
   if (key === 'auto') return '🚗 Diretti in auto';
   if (key === 'bozza') return '📝 Bozza / Da valutare';
   const nome = (typeof stato !== 'undefined' && stato.meta && stato.meta[key] && stato.meta[key].nome) ? stato.meta[key].nome.trim() : '';
-  return `🧳 Scatola ${key}${nome ? ' – ' + nome : ''}`;
+  const t = tipoInfo(key);
+  return `${t.ico} ${t.n} ${key}${nome ? ' – ' + nome : ''}`;
 }
+const TIPI = { '': { ico: '🧳', n: 'Scatola' }, mobile: { ico: '🗄️', n: 'Mobile' }, cassapanca: { ico: '🧰', n: 'Cassapanca' }, cerchioni: { ico: '🛞', n: 'Cerchioni' }, altro: { ico: '📦', n: 'Ingombrante' } };
+function tipoInfo(k) {
+  const t = (typeof stato !== 'undefined' && stato.meta && stato.meta[k] && stato.meta[k].tipo) || '';
+  return TIPI[t] || TIPI[''];
+}
+function isContenitore(k) { return !!(stato.meta && stato.meta[k] && stato.meta[k].tipo && TIPI[stato.meta[k].tipo]); }
 const CHIAVI_SPECIALI = ['bozza', 'fuori', 'auto'];
 function isChiaveSpeciale(k) { return CHIAVI_SPECIALI.includes(k); }
 function isAnnidata(k) { return !!(stato.annidate && stato.annidate[k]); }
@@ -1483,7 +1497,7 @@ function stampaEtichette() {
   const sezioni = chiavi.map(k => {
     const m = stato.meta[k] || {};
     const w = pesoKg(m);
-    const nome = ((m.nome || '').trim() + (figlieDi(k).length ? ' (contiene ' + figlieDi(k).join(' e ') + ')' : '')).trim();
+    const nome = ((isContenitore(k) ? tipoInfo(k).ico + ' ' + tipoInfo(k).n + (m.nome ? ': ' : '') : '') + (m.nome || '').trim() + (figlieDi(k).length ? ' (contiene ' + figlieDi(k).join(' e ') + ')' : '')).trim();
     const per = (typeof pericolosiInBox === 'function' ? pericolosiInBox(k) : []);
     const tipi = [...new Set(per.map(o => PERICOLI[o.pericolo].ico + ' ' + PERICOLI[o.pericolo].n))];
     return `<section>
@@ -1533,6 +1547,7 @@ function stampaListaScatole() {
     .sort((a, b) => Number(a) - Number(b));
   if (!chiavi.length) { mostraToast('⚠️ Nessuna scatola numerata da elencare'); return; }
   const solo = document.getElementById('lista-formato').value === 's';
+  const nCont = chiavi.filter(isContenitore).length;
   const nAnn = chiavi.filter(k => false).length + Object.keys(stato.annidate || {}).filter(k => (selezionate.size ? selezionate.has(k) || selezionate.has(Number(k)) : true) && (stato.scatole[k] || []).length > 0).length;
   let totKg = 0, totL = 0, senzaPeso = 0;
   const righe = chiavi.map(k => {
@@ -1541,7 +1556,7 @@ function stampaListaScatole() {
     totKg += kg; totL += l; if (!kg) senzaPeso++;
     const dove = isDepositata(k) ? 'Box storage' : (m.stanza === 'auto' ? 'Auto' : 'Casa');
     const per = pericolosiInBox(k).length;
-    const nome = ((m.nome || '').trim() + (figlieDi(k).length ? ' (contiene ' + figlieDi(k).join(' e ') + ')' : '')).trim();
+    const nome = ((isContenitore(k) ? tipoInfo(k).ico + ' ' + tipoInfo(k).n + (m.nome ? ': ' : '') : '') + (m.nome || '').trim() + (figlieDi(k).length ? ' (contiene ' + figlieDi(k).join(' e ') + ')' : '')).trim();
     if (solo) return `<tr><td class="n">${escH(k)}</td><td class="r">${kg ? escH(fmtKg(kg)) : '—'}</td><td class="r">${fmtDim(m) ? escH(fmtDim(m)) : '—'}</td></tr>`;
     return `<tr><td class="n">${escH(k)}</td><td>${escH(nome)}${per ? ' <b class="pe">⚠️ PERICOLO</b>' : ''}</td><td class="r">${kg ? escH(fmtKg(kg)) : '—'}</td><td class="r">${fmtDim(m) ? escH(fmtDim(m)) : '—'}</td><td class="ck">☐</td><td class="ck">☐</td><td class="d">${escH(dove)}</td></tr>`;
   }).join('');
@@ -1567,7 +1582,7 @@ td.d { white-space: nowrap; }
 tfoot td { font-weight: 700; background: #f2f2f2; }
 </style></head><body>
 <h1>${solo ? 'Scatole: peso e misure' : 'Lista scatole'}</h1>
-<div class="qta">Numero scatole: <b>${chiavi.length}</b>${nAnn ? ' <span>(' + nAnn + ' annidate dentro altre, non contate)</span>' : ''}</div>
+<div class="qta">Numero scatole: <b>${chiavi.length - nCont}</b>${nCont ? ' <span>+ ' + nCont + ' ' + (nCont === 1 ? 'contenitore (mobile/altro)' : 'contenitori (mobili/altro)') + ' = ' + chiavi.length + ' totali</span>' : ''}${nAnn ? ' <span>(' + nAnn + ' annidate dentro altre, non contate)</span>' : ''}</div>
 <div class="sub">${new Date().toLocaleDateString('it-IT')}</div>
 <table><thead>${solo ? `<tr><th>N.</th><th>Peso</th><th>Misure (cm)</th></tr>` : `<tr><th>N.</th><th>Nome</th><th>Peso</th><th>Misure (cm)</th><th>Casa</th><th>Box</th><th>Nell'app</th></tr>`}</thead><tbody>${righe}</tbody>
 <tfoot>${solo ? `<tr><td>${chiavi.length} scatole</td><td class="r">${escH(fmtKg(totKg))}</td><td class="r">${totL ? escH(fmtLitri(totL)) : '—'}</td></tr>` : `<tr><td colspan="2">Totale (${chiavi.length} scatole${senzaPeso ? ', ' + senzaPeso + ' senza peso' : ''})</td><td class="r">${escH(fmtKg(totKg))}</td><td class="r">${totL ? escH(fmtLitri(totL)) : '—'}</td><td colspan="3"></td></tr>`}</tfoot></table>
