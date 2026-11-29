@@ -1058,6 +1058,8 @@ function tipoInfo(k) {
   const t = (typeof stato !== 'undefined' && stato.meta && stato.meta[k] && stato.meta[k].tipo) || '';
   return TIPI[t] || TIPI[''];
 }
+// una scatola 'esiste' anche senza oggetti se ha peso o misure (es. cassapanca vuota)
+function haContenuto(k) { return (stato.scatole[k] || []).length > 0 || pesoKg(stato.meta[k]) > 0 || volumeLitri(stato.meta[k]) > 0; }
 function isContenitore(k) { return !!(stato.meta && stato.meta[k] && stato.meta[k].tipo && TIPI[stato.meta[k].tipo]); }
 const CHIAVI_SPECIALI = ['bozza', 'fuori', 'auto'];
 function isChiaveSpeciale(k) { return CHIAVI_SPECIALI.includes(k); }
@@ -1489,7 +1491,7 @@ document.getElementById('btn-esporta-selezionate').addEventListener('click', esp
 function stampaEtichette() {
   let chiavi = (selezionate.size > 0 ? [...selezionate] : Object.keys(stato.scatole))
     .map(String)
-    .filter(k => !isChiaveSpeciale(k) && !isAnnidata(k) && (stato.scatole[k] || []).length > 0)
+    .filter(k => !isChiaveSpeciale(k) && !isAnnidata(k) && haContenuto(k))
     .sort((a, b) => Number(a) - Number(b));
   if (!chiavi.length) { mostraToast('⚠️ Nessuna scatola numerata da etichettare'); return; }
   const per4 = document.getElementById('etichette-per-foglio').value === '4';
@@ -1543,7 +1545,7 @@ document.getElementById('btn-etichette').addEventListener('click', stampaEtichet
 function stampaListaScatole() {
   const chiavi = (selezionate.size > 0 ? [...selezionate] : Object.keys(stato.scatole))
     .map(String)
-    .filter(k => !isChiaveSpeciale(k) && !isAnnidata(k) && (stato.scatole[k] || []).length > 0)
+    .filter(k => !isChiaveSpeciale(k) && !isAnnidata(k) && haContenuto(k))
     .sort((a, b) => Number(a) - Number(b));
   if (!chiavi.length) { mostraToast('⚠️ Nessuna scatola numerata da elencare'); return; }
   const solo = document.getElementById('lista-formato').value === 's';
