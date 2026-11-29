@@ -237,6 +237,13 @@ main { padding: 16px; max-width: 600px; margin: 0 auto; }
 #piano-storage .ps-ogg div { padding: 2px 0; border-bottom: 1px dashed #e2e8f0; }
 #piano-storage .ps-ogg div:last-child { border-bottom: none; }
 #piano-storage .ps-fr { font-size: 0.75rem; color: #4a5568; white-space: nowrap; }
+#lista-scatole .annida-box { margin-top: 10px; padding: 8px; border: 2px dashed #a0aec0; border-radius: 10px; background: #f7fafc; font-size: 0.82rem; }
+#lista-scatole .annida-tit { font-weight: 700; margin-bottom: 6px; color: #2d3748; }
+#lista-scatole .annida-box details { margin: 4px 0; background: #fff; border: 1px solid #cbd5e0; border-radius: 8px; padding: 6px 8px; }
+#lista-scatole .annida-ogg { margin: 6px 0; color: #4a5568; line-height: 1.5; }
+#lista-scatole .annida-riga { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+#lista-scatole .annida-riga select { flex: 1; min-width: 0; padding: 7px 4px; border: 1px solid #cbd5e0; border-radius: 8px; font-size: 0.8rem; }
+#lista-scatole .annida-nota { margin-top: 6px; color: #718096; font-size: 0.75rem; }
 #piano-storage .ps-casa { background: #f0fff4; border: 2px solid #38a169; border-radius: 10px; padding: 10px; margin: 8px 0; font-size: 0.85rem; }
 #piano-storage .ps-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 #piano-storage .ps-chip { border: 2px solid #a0aec0; background: #fff; color: #2d3748; border-radius: 10px; min-width: 52px; padding: 10px 8px; font-size: 1rem; font-weight: 700; cursor: pointer; }
@@ -648,6 +655,7 @@ function salvaDati() { localStorage.setItem(STORAGE_KEY, JSON.stringify(stato));
 let stato = caricaDati();
 if (!stato.scatole[stato.scatolaAttiva]) stato.scatole[stato.scatolaAttiva] = [];
 if (!stato.bloccate) stato.bloccate = {};
+if (!stato.annidate) stato.annidate = {};  // { scatolaInterna: scatolaContenitore }
 if (!stato.meta) stato.meta = {};
 if (!stato.ignoraDup) stato.ignoraDup = {};
 if (!stato.storage) stato.storage = { l: '', p: '', h: '', box: {} };
@@ -1039,6 +1047,8 @@ function labelScatola(key) {
 }
 const CHIAVI_SPECIALI = ['bozza', 'fuori', 'auto'];
 function isChiaveSpeciale(k) { return CHIAVI_SPECIALI.includes(k); }
+function isAnnidata(k) { return !!(stato.annidate && stato.annidate[k]); }
+function figlieDi(k) { return Object.keys(stato.annidate || {}).filter(f => String(stato.annidate[f]) === String(k)).sort((a, b) => Number(a) - Number(b)); }
 function isDepositata(k) { return !!(stato.storage && stato.storage.box[k] && stato.storage.box[k].dep); }
 
 // ── STANZA EFFETTIVA (propria dell'oggetto, altrimenti default della scatola) ──
@@ -1052,7 +1062,7 @@ function stanzaEffettiva(oggetto, containerKey) {
 function opzioniDestinazione(correnteKey) {
   const chiavi = Object.keys(stato.scatole);
   const chiaviNumeriche = chiavi.filter(k => !isChiaveSpeciale(k)).map(Number).sort((a, b) => a - b);
-  const tutte = [...CHIAVI_SPECIALI, ...chiaviNumeriche].filter(k => !isDepositata(k) || String(k) === String(correnteKey));
+  const tutte = [...CHIAVI_SPECIALI, ...chiaviNumeriche].filter(k => String(k) === String(correnteKey) || (!isDepositata(k) && !isAnnidata(k)));
   return tutte.map(k => `<option value="${k}" ${String(k) === String(correnteKey) ? 'selected' : ''}>${labelScatola(k)}</option>`).join('');
 }
 
@@ -1465,7 +1475,7 @@ document.getElementById('btn-esporta-selezionate').addEventListener('click', esp
 function stampaEtichette() {
   let chiavi = (selezionate.size > 0 ? [...selezionate] : Object.keys(stato.scatole))
     .map(String)
-    .filter(k => !isChiaveSpeciale(k) && (stato.scatole[k] || []).length > 0)
+    .filter(k => !isChiaveSpeciale(k) && !isAnnidata(k) && (stato.scatole[k] || []).length > 0)
     .sort((a, b) => Number(a) - Number(b));
   if (!chiavi.length) { mostraToast('⚠️ Nessuna scatola numerata da etichettare'); return; }
   const per4 = document.getElementById('etichette-per-foglio').value === '4';
@@ -1473,7 +1483,7 @@ function stampaEtichette() {
   const sezioni = chiavi.map(k => {
     const m = stato.meta[k] || {};
     const w = pesoKg(m);
-    const nome = (m.nome || '').trim();
+    const nome = ((m.nome || '').trim() + (figlieDi(k).length ? ' (contiene ' + figlieDi(k).join(' e ') + ')' : '')).trim();
     const per = (typeof pericolosiInBox === 'function' ? pericolosiInBox(k) : []);
     const tipi = [...new Set(per.map(o => PERICOLI[o.pericolo].ico + ' ' + PERICOLI[o.pericolo].n))];
     return `<section>
@@ -1519,7 +1529,7 @@ document.getElementById('btn-etichette').addEventListener('click', stampaEtichet
 function stampaListaScatole() {
   const chiavi = (selezionate.size > 0 ? [...selezionate] : Object.keys(stato.scatole))
     .map(String)
-    .filter(k => !isChiaveSpeciale(k) && (stato.scatole[k] || []).length > 0)
+    .filter(k => !isChiaveSpeciale(k) && !isAnnidata(k) && (stato.scatole[k] || []).length > 0)
     .sort((a, b) => Number(a) - Number(b));
   if (!chiavi.length) { mostraToast('⚠️ Nessuna scatola numerata da elencare'); return; }
   const solo = document.getElementById('lista-formato').value === 's';
@@ -1530,7 +1540,7 @@ function stampaListaScatole() {
     totKg += kg; totL += l; if (!kg) senzaPeso++;
     const dove = isDepositata(k) ? 'Box storage' : (m.stanza === 'auto' ? 'Auto' : 'Casa');
     const per = pericolosiInBox(k).length;
-    const nome = (m.nome || '').trim();
+    const nome = ((m.nome || '').trim() + (figlieDi(k).length ? ' (contiene ' + figlieDi(k).join(' e ') + ')' : '')).trim();
     if (solo) return `<tr><td class="n">${escH(k)}</td><td class="r">${kg ? escH(fmtKg(kg)) : '—'}</td><td class="r">${fmtDim(m) ? escH(fmtDim(m)) : '—'}</td></tr>`;
     return `<tr><td class="n">${escH(k)}</td><td>${escH(nome)}${per ? ' <b class="pe">⚠️ PERICOLO</b>' : ''}</td><td class="r">${kg ? escH(fmtKg(kg)) : '—'}</td><td class="r">${fmtDim(m) ? escH(fmtDim(m)) : '—'}</td><td class="ck">☐</td><td class="ck">☐</td><td class="d">${escH(dove)}</td></tr>`;
   }).join('');
@@ -1814,7 +1824,7 @@ function aggiornaCategorieSuggerite() {
 // ── UI ─────────────────────────────────────────────────────────────────────────
 function aggiornaRiepilogoVolume() {
   const el = document.getElementById('riepilogo-volume');
-  const chiaviTutte = Object.keys(stato.scatole).filter(k => !isDepositata(k));
+  const chiaviTutte = Object.keys(stato.scatole).filter(k => !isDepositata(k) && !isAnnidata(k));
   const chiavi = chiaviTutte.filter(k => !isChiaveSpeciale(k));
   const vol = k => volumeLitri(stato.meta[k]);
   const peso = k => pesoKg(stato.meta[k]);
@@ -1838,7 +1848,7 @@ function aggiornaRiepilogoVolume() {
     const nSenza = selNum.filter(k => !(vol(k) > 0) || !(peso(k) > 0)).length;
     rigaSel = `<div style="margin-top:6px;padding-top:6px;border-top:1px solid #e2e8f0">✅ Selezionate (${selNum.length}): <b>${fmt(sv, sw)}</b>${nSenza ? ` <span style="color:#c05621">(dati mancanti su ${nSenza})</span>` : ''}</div>`;
   }
-  const dep = Object.keys(stato.scatole).filter(isDepositata);
+  const dep = Object.keys(stato.scatole).filter(k => isDepositata(k) && !isAnnidata(k));
   const [dv, dw] = [dep.reduce((a, k) => a + vol(k), 0), dep.reduce((a, k) => a + peso(k), 0)];
   const rigaDep = dep.length ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid #e2e8f0">📦 Già nel box storage (${dep.length}): <b>${fmt(dv, dw)}</b></div>` : '';
   const rigaTot = dep.length ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid #e2e8f0">📊 Totale complessivo (casa + box): <b>${fmt(tv + dv, tw + dw)}</b></div>` : '';
@@ -1874,7 +1884,7 @@ function oggettiPericolosi() {
   const ord = { b: 0, i: 1, a: 2 };
   return out.sort((x, y) => ord[x.o.pericolo] - ord[y.o.pericolo] || String(x.k).localeCompare(String(y.k), 'it', { numeric: true }));
 }
-function pericolosiInBox(k) { return (stato.scatole[k] || []).filter(o => PERICOLI[o.pericolo]); }
+function pericolosiInBox(k) { return [k, ...figlieDi(k)].flatMap(x => (stato.scatole[x] || []).filter(o => PERICOLI[o.pericolo])); }
 function renderPericolosi() {
   const el = document.getElementById('riepilogo-pericolosi');
   const lista = oggettiPericolosi();
@@ -1945,7 +1955,7 @@ function psSelezionaBloccate(v) {
   renderPianoStorage();
 }
 function psChiavi() {
-  const num = Object.keys(stato.scatole).filter(k => !isChiaveSpeciale(k) && !isDepositata(k)).sort((a, b) => Number(a) - Number(b));
+  const num = Object.keys(stato.scatole).filter(k => !isChiaveSpeciale(k) && !isDepositata(k) && !isAnnidata(k)).sort((a, b) => Number(a) - Number(b));
   const spe = CHIAVI_SPECIALI.filter(k => k !== 'auto' && !isDepositata(k) && stato.scatole[k] && (volumeLitri(stato.meta[k]) > 0 || pesoKg(stato.meta[k]) > 0));
   return [...num, ...spe];
 }
@@ -2074,7 +2084,7 @@ function psMettiInBox(keys) {
     selezionate.delete(k); selezionate.delete(String(k)); selezionate.delete(Number(k));
   });
   if (isDepositata(stato.scatolaAttiva)) {
-    const lib = Object.keys(stato.scatole).filter(k => !isChiaveSpeciale(k) && !isDepositata(k)).map(Number).sort((a, b) => b - a);
+    const lib = Object.keys(stato.scatole).filter(k => !isChiaveSpeciale(k) && !isDepositata(k) && !isAnnidata(k)).map(Number).sort((a, b) => b - a);
     if (lib.length) stato.scatolaAttiva = lib[0];
     else {
       const nuovoNum = Math.max(...Object.keys(stato.scatole).filter(k => !isChiaveSpeciale(k)).map(Number), 0) + 1;
@@ -2097,7 +2107,7 @@ function psFinita(str, g) {
   mostraToast('✅ Colonna finita');
 }
 function psStampaDepositate() {
-  const keys = Object.keys(stato.scatole).filter(isDepositata).map(k => isChiaveSpeciale(k) ? k : Number(k));
+  const keys = Object.keys(stato.scatole).filter(k => isDepositata(k) && !isAnnidata(k)).map(k => isChiaveSpeciale(k) ? k : Number(k));
   if (!keys.length) { mostraToast('Nessuna scatola nel box storage'); return; }
   esportaScatole(keys);
 }
@@ -2123,7 +2133,7 @@ function renderPianoStorage() {
   const el = document.getElementById('piano-storage');
   if (!el) return;
   const chiavi = psChiavi();
-  const depositate = Object.keys(stato.scatole).filter(isDepositata).sort((a, b) => String(a).localeCompare(String(b), 'it', { numeric: true }));
+  const depositate = Object.keys(stato.scatole).filter(k => isDepositata(k) && !isAnnidata(k)).sort((a, b) => String(a).localeCompare(String(b), 'it', { numeric: true }));
   if (chiavi.length === 0 && depositate.length === 0) { el.style.display = 'none'; return; }
   el.style.display = 'block';
   const aperto = el.open;
@@ -2224,7 +2234,7 @@ function aggiornaUIInterna() {
   const n = (stato.scatole[stato.scatolaAttiva] || []).length;
   document.getElementById('conteggio-scatola').textContent = n === 1 ? '1 oggetto' : `${n} oggetti`;
 
-  const chiavi = Object.keys(stato.scatole).filter(k => !isDepositata(k));
+  const chiavi = Object.keys(stato.scatole).filter(k => !isDepositata(k) && !isAnnidata(k));
   const chiaviNumeriche = chiavi.filter(k => !isChiaveSpeciale(k)).map(Number).sort((a, b) => {
     const aBloccata = stato.bloccate[a] ? 1 : 0;
     const bBloccata = stato.bloccate[b] ? 1 : 0;
@@ -2272,6 +2282,7 @@ function aggiornaUIInterna() {
             <div class="scatola-badges">
               
               ${meta.stanza ? `<span class="badge badge-stanza">📍 ${meta.stanza}</span>` : ''}
+              ${figlieDi(num).length ? `<span class="badge badge-dim">📦 contiene ${figlieDi(num).join(' e ')}</span>` : ''}
               ${pesoKg(meta) ? `<span class="badge badge-dim">⚖️ ${fmtKg(pesoKg(meta))}</span>` : ''}
               ${fmtDim(meta) ? `<span class="badge badge-dim">📐 ${fmtDim(meta)}${volumeLitri(meta) ? ' · ' + fmtLitri(volumeLitri(meta)) : ''}</span>` : ''}
             </div>
@@ -2324,11 +2335,46 @@ function aggiornaUIInterna() {
           <span>Totale valore scatola</span>
           <span class="importo">CHF ${sommaValori(oggetti).toFixed(2)}</span>
         </div>` : ''}
+        ${!isChiaveSpeciale(num) ? annidaHtml(num) : ''}
       </div>
     </div>`;
   }).join('');
   aggiornaBottoneSelezionate();
   if (cercaInput.value.trim()) eseguiRicerca();
+}
+
+
+// ── ANNIDAMENTO: scatole messe dentro un'altra scatola (non contano né compaiono due volte) ──
+function annidaHtml(num) {
+  const figlie = figlieDi(num);
+  const candidate = Object.keys(stato.scatole)
+    .filter(k => !isChiaveSpeciale(k) && String(k) !== String(num) && !isAnnidata(k) && !isDepositata(k) && figlieDi(k).length === 0 && (stato.scatole[k] || []).length > 0)
+    .sort((a, b) => Number(a) - Number(b));
+  const blocchi = figlie.map(f => {
+    const m = stato.meta[f] || {}, ogg = stato.scatole[f] || [];
+    return `<details class="annidata" onclick="event.stopPropagation()"><summary>📦 ${escH(labelScatola(f))} · ${ogg.length} oggetti${pesoKg(m) ? ' · ' + escH(fmtKg(pesoKg(m))) : ''}</summary>
+      <div class="annidata-ogg">${ogg.map(o => '• ' + escH(o.nome)).join('<br>') || 'Nessun oggetto'}</div>
+      <button class="ps-btn" onclick="event.stopPropagation(); estraiScatola('${f}')">↩️ Estrai dalla ${escH(String(num))}</button></details>`;
+  }).join('');
+  const sel = candidate.length ? `<div class="annida-riga"><select id="annida-sel-${num}" onclick="event.stopPropagation()">${candidate.map(k => `<option value="${k}">${escH(labelScatola(k))}</option>`).join('')}</select>
+    <button class="ps-btn" onclick="event.stopPropagation(); annidaScatola('${num}', document.getElementById('annida-sel-${num}').value)">📥 Metti dentro questa</button></div>` : '';
+  if (!blocchi && !sel) return '';
+  return `<div class="annida-box" onclick="event.stopPropagation()"><div class="annida-tit">📦 Scatole dentro questa scatola${figlie.length ? ' (' + figlie.join(', ') + ')' : ''}</div>${blocchi}${sel}${figlie.length ? '<div class="annida-nota">Il peso e le misure della scatola sono quelli totali: le scatole dentro non si sommano.</div>' : ''}</div>`;
+}
+function annidaScatola(madre, figlia) {
+  madre = String(madre); figlia = String(figlia);
+  if (!figlia || madre === figlia || isAnnidata(madre) || figlieDi(figlia).length) { mostraToast('⚠️ Annidamento non possibile'); return; }
+  stato.annidate[figlia] = madre;
+  selezionate.delete(figlia); selezionate.delete(Number(figlia));
+  if (stato.storage && stato.storage.box && stato.storage.box[figlia]) stato.storage.box[figlia].in = false;
+  salvaDati(); aggiornaUI();
+  mostraToast(`📦 ${labelScatola(figlia)} è ora dentro la ${madre}`);
+}
+function estraiScatola(figlia) {
+  figlia = String(figlia);
+  delete stato.annidate[figlia];
+  salvaDati(); aggiornaUI();
+  mostraToast(`↩️ ${labelScatola(figlia)} estratta: torna nell'elenco`);
 }
 
 // ── INIT ──────────────────────────────────────────────────────────────────────
