@@ -582,6 +582,7 @@ footer {
     </div>
     <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-bottom:6px;">
         <button id="btn-lista-scatole" style="background:#718096; color:white; border:none; border-radius:8px; padding:9px 4px; font-size:0.74rem; line-height:1.15; width:100%; font-weight:700; cursor:pointer; white-space:normal; text-align:center;">📋 Lista scatole</button>
+        <select id="lista-formato" style="grid-column:span 2; border:1px solid #cbd5e0; border-radius:8px; padding:8px 2px; font-size:0.74rem; width:100%; min-width:0;" title="Formato della lista"><option value="c">Lista completa</option><option value="s">Solo N., peso, misure</option></select>
         <button id="btn-esporta-categoria" style="background:#9f7aea; color:white; border:none; border-radius:8px; padding:9px 4px; font-size:0.74rem; line-height:1.15; width:100%; font-weight:700; cursor:pointer; white-space:normal; text-align:center;">🖨️ Per categoria</button>
         <button id="btn-esporta-tutto" style="background:#2b6cb0; color:white; border:none; border-radius:8px; padding:9px 4px; font-size:0.74rem; line-height:1.15; width:100%; font-weight:700; cursor:pointer; white-space:normal; text-align:center;">🖨️ Esporta tutto</button>
         <button id="btn-esporta-selezionate" style="grid-column:1 / -1; display:none; background:#38a169; color:white; border:none; border-radius:8px; padding:9px 4px; font-size:0.74rem; line-height:1.15; width:100%; font-weight:700; cursor:pointer; white-space:normal; text-align:center;">🖨️ Esporta selezionate (<span id="conteggio-selezionate">0</span>)</button>
@@ -1521,6 +1522,7 @@ function stampaListaScatole() {
     .filter(k => !isChiaveSpeciale(k) && (stato.scatole[k] || []).length > 0)
     .sort((a, b) => Number(a) - Number(b));
   if (!chiavi.length) { mostraToast('⚠️ Nessuna scatola numerata da elencare'); return; }
+  const solo = document.getElementById('lista-formato').value === 's';
   let totKg = 0, totL = 0, senzaPeso = 0;
   const righe = chiavi.map(k => {
     const m = stato.meta[k] || {};
@@ -1529,6 +1531,7 @@ function stampaListaScatole() {
     const dove = isDepositata(k) ? 'Box storage' : (m.stanza === 'auto' ? 'Auto' : 'Casa');
     const per = pericolosiInBox(k).length;
     const nome = (m.nome || '').trim();
+    if (solo) return `<tr><td class="n">${escH(k)}</td><td class="r">${kg ? escH(fmtKg(kg)) : '—'}</td><td class="r">${fmtDim(m) ? escH(fmtDim(m)) : '—'}</td></tr>`;
     return `<tr><td class="n">${escH(k)}</td><td>${escH(nome)}${per ? ' <b class="pe">⚠️ PERICOLO</b>' : ''}</td><td class="r">${kg ? escH(fmtKg(kg)) : '—'}</td><td class="r">${fmtDim(m) ? escH(fmtDim(m)) : '—'}</td><td class="ck">☐</td><td class="ck">☐</td><td class="d">${escH(dove)}</td></tr>`;
   }).join('');
   const html = `<!DOCTYPE html><html lang="it"><head><meta charset="UTF-8"/><title>Lista scatole</title>
@@ -1544,16 +1547,17 @@ tr { page-break-inside: avoid; }
 thead { display: table-header-group; }
 td.ck { width: 14mm; text-align: center; font-size: 16pt; }
 td.d { color: #555; font-size: 8.5pt; }
+${solo ? 'table { width: auto; min-width: 120mm; font-size: 12pt; } th, td { padding: 6px 10px; }' : ''}
 td.n { width: 12mm; font-weight: 800; font-size: 13pt; text-align: center; }
 td.r { text-align: right; white-space: nowrap; }
 td.d { white-space: nowrap; }
 .pe { color: #000; background: #ddd; padding: 0 3px; }
 tfoot td { font-weight: 700; background: #f2f2f2; }
 </style></head><body>
-<h1>Lista scatole</h1>
+<h1>${solo ? 'Scatole: peso e misure' : 'Lista scatole'}</h1>
 <div class="sub">${chiavi.length} scatole — ${new Date().toLocaleDateString('it-IT')}</div>
-<table><thead><tr><th>N.</th><th>Nome</th><th>Peso</th><th>Misure (cm)</th><th>Casa</th><th>Box</th><th>Nell'app</th></tr></thead><tbody>${righe}</tbody>
-<tfoot><tr><td colspan="2">Totale (${chiavi.length} scatole${senzaPeso ? ', ' + senzaPeso + ' senza peso' : ''})</td><td class="r">${escH(fmtKg(totKg))}</td><td class="r">${totL ? escH(fmtLitri(totL)) : '—'}</td><td colspan="3"></td></tr></tfoot></table>
+<table><thead>${solo ? `<tr><th>N.</th><th>Peso</th><th>Misure (cm)</th></tr>` : `<tr><th>N.</th><th>Nome</th><th>Peso</th><th>Misure (cm)</th><th>Casa</th><th>Box</th><th>Nell'app</th></tr>`}</thead><tbody>${righe}</tbody>
+<tfoot>${solo ? `<tr><td>Tot. (${chiavi.length})</td><td class="r">${escH(fmtKg(totKg))}</td><td class="r">${totL ? escH(fmtLitri(totL)) : '—'}</td></tr>` : `<tr><td colspan="2">Totale (${chiavi.length} scatole${senzaPeso ? ', ' + senzaPeso + ' senza peso' : ''})</td><td class="r">${escH(fmtKg(totKg))}</td><td class="r">${totL ? escH(fmtLitri(totL)) : '—'}</td><td colspan="3"></td></tr>`}</tfoot></table>
 <script>window.onload=()=>window.print()<\/script></body></html>`;
   const w = window.open('', '_blank');
   w.document.write(html);
