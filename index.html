@@ -2452,7 +2452,7 @@ function confermaContenitore() {
 function inFurgone(k) { return !!(stato.furgone && stato.furgone.keys[k]); }
 function fgChiavi() {
   return Object.keys(stato.scatole)
-    .filter(k => !isChiaveSpeciale(k) && !isAnnidata(k) && haContenuto(k) && (isDepositata(k) || (stato.meta[k] || {}).stanza !== 'auto'))
+    .filter(k => !isChiaveSpeciale(k) && !isAnnidata(k) && haContenuto(k))
     .sort((a, b) => Number(a) - Number(b));
 }
 function fgGruppo(dep, v) { fgChiavi().filter(k => isDepositata(k) === dep).forEach(k => { if (v) stato.furgone.keys[k] = true; else delete stato.furgone.keys[k]; }); salvaDati(); renderFurgone(); }
