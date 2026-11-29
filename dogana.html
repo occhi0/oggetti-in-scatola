@@ -145,7 +145,7 @@ function controlli() {
     }).join('');
 }
 function righeOggetti(ks) {
-  return (stato.scatole[ks] || []).map(o => `<tr><td class="q">•</td><td>${esc(o.nome)}${o.pericolo ? ' <span class="pe">⚠️ PERICOLO</span>' : ''}${(o.categoria && o.categoria.trim().toLowerCase() !== 'varie') ? ' <span class="nota">(' + esc(o.categoria) + ')</span>' : ''}</td>${valore ? `<td class="v">${o.valore != null && !isNaN(o.valore) ? chf(Number(o.valore)) : '—'}</td>` : ''}</tr>`).join('');
+  return (stato.scatole[ks] || []).map(o => `<tr><td class="q">•</td><td>${esc(o.nome)}${o.pericolo ? ' <span class="pe">⚠️ PERICOLO</span>' : ''}</td>${valore ? `<td class="v">${o.valore != null && !isNaN(o.valore) ? chf(Number(o.valore)) : '—'}</td>` : ''}</tr>`).join('');
 }
 function disegna() {
   leggi2();
