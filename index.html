@@ -1533,6 +1533,7 @@ function stampaListaScatole() {
     .sort((a, b) => Number(a) - Number(b));
   if (!chiavi.length) { mostraToast('⚠️ Nessuna scatola numerata da elencare'); return; }
   const solo = document.getElementById('lista-formato').value === 's';
+  const nAnn = chiavi.filter(k => false).length + Object.keys(stato.annidate || {}).filter(k => (selezionate.size ? selezionate.has(k) || selezionate.has(Number(k)) : true) && (stato.scatole[k] || []).length > 0).length;
   let totKg = 0, totL = 0, senzaPeso = 0;
   const righe = chiavi.map(k => {
     const m = stato.meta[k] || {};
@@ -1550,6 +1551,7 @@ function stampaListaScatole() {
 body { font-family: Arial, Helvetica, sans-serif; color: #000; margin: 0; }
 h1 { font-size: 16pt; margin: 0 0 2mm; }
 .sub { font-size: 9pt; color: #444; margin-bottom: 4mm; }
+.qta { font-size: 15pt; margin: 0 0 1mm; } .qta b { font-size: 20pt; } .qta span { font-size: 9pt; color: #444; }
 table { width: 100%; border-collapse: collapse; font-size: 10.5pt; }
 th, td { border: 1px solid #888; padding: 5px 6px; text-align: left; vertical-align: middle; }
 th { background: #e5e5e5; }
@@ -1565,9 +1567,10 @@ td.d { white-space: nowrap; }
 tfoot td { font-weight: 700; background: #f2f2f2; }
 </style></head><body>
 <h1>${solo ? 'Scatole: peso e misure' : 'Lista scatole'}</h1>
-<div class="sub">${chiavi.length} scatole — ${new Date().toLocaleDateString('it-IT')}</div>
+<div class="qta">Numero scatole: <b>${chiavi.length}</b>${nAnn ? ' <span>(' + nAnn + ' annidate dentro altre, non contate)</span>' : ''}</div>
+<div class="sub">${new Date().toLocaleDateString('it-IT')}</div>
 <table><thead>${solo ? `<tr><th>N.</th><th>Peso</th><th>Misure (cm)</th></tr>` : `<tr><th>N.</th><th>Nome</th><th>Peso</th><th>Misure (cm)</th><th>Casa</th><th>Box</th><th>Nell'app</th></tr>`}</thead><tbody>${righe}</tbody>
-<tfoot>${solo ? `<tr><td>Tot. (${chiavi.length})</td><td class="r">${escH(fmtKg(totKg))}</td><td class="r">${totL ? escH(fmtLitri(totL)) : '—'}</td></tr>` : `<tr><td colspan="2">Totale (${chiavi.length} scatole${senzaPeso ? ', ' + senzaPeso + ' senza peso' : ''})</td><td class="r">${escH(fmtKg(totKg))}</td><td class="r">${totL ? escH(fmtLitri(totL)) : '—'}</td><td colspan="3"></td></tr>`}</tfoot></table>
+<tfoot>${solo ? `<tr><td>${chiavi.length} scatole</td><td class="r">${escH(fmtKg(totKg))}</td><td class="r">${totL ? escH(fmtLitri(totL)) : '—'}</td></tr>` : `<tr><td colspan="2">Totale (${chiavi.length} scatole${senzaPeso ? ', ' + senzaPeso + ' senza peso' : ''})</td><td class="r">${escH(fmtKg(totKg))}</td><td class="r">${totL ? escH(fmtLitri(totL)) : '—'}</td><td colspan="3"></td></tr>`}</tfoot></table>
 <script>window.onload=()=>window.print()<\/script></body></html>`;
   const w = window.open('', '_blank');
   w.document.write(html);
