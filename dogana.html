@@ -41,6 +41,13 @@ td.v { width: 80px; text-align: right; white-space: nowrap; }
 .dentro { font-style: italic; background: #f7fafc; font-weight: 600; }
 .pe { background: #ddd; padding: 0 3px; font-weight: 700; }
 .vuoto { color: #a0aec0; text-align: center; padding: 20px; }
+table.tut td { font-size: 0.8rem; }
+table.tut th { background: #e2e8f0; border: 1px solid #cbd5e0; padding: 4px 5px; font-size: 0.75rem; text-align: left; }
+table.tut td.c { text-align: center; font-size: 1.05rem; width: 34px; }
+table.tut td.n { font-weight: 800; text-align: center; width: 34px; }
+table.tut tr.da td { background: #fffaf0; }
+table.tut tr.og td { background: #f7fafc; color: #4a5568; font-size: 0.75rem; }
+.fil .btn.on { background: #2b6cb0; color: #fff; }
 @media print {
   @page { size: A4 portrait; margin: 12mm; }
   body { background: #fff; }
@@ -61,6 +68,7 @@ td.v { width: 80px; text-align: right; white-space: nowrap; }
   <div class="tabs no-print">
     <button class="tab on" id="tab-furgone" onclick="vai('furgone')">🚚 Furgone</button>
     <button class="tab" id="tab-auto" onclick="vai('auto')">🚗 Auto</button>
+    <button class="tab" id="tab-tutte" onclick="vai('tutte')">📋 Tutte</button>
   </div>
   <div class="card no-print" id="controlli"></div>
   <div class="card no-print">
@@ -122,13 +130,23 @@ function chiaviLista(t) {
   const extra = Object.keys(SPECIALI).filter(k => sel.auto[k] && (stato.scatole[k] || []).length);
   return [...base, ...extra];
 }
-function vai(t) { tab = t; document.getElementById('tab-furgone').classList.toggle('on', t === 'furgone'); document.getElementById('tab-auto').classList.toggle('on', t === 'auto'); disegna(); }
+function vai(t) { tab = t; ['furgone', 'auto', 'tutte'].forEach(x => document.getElementById('tab-' + x).classList.toggle('on', t === x)); disegna(); }
+let filtro = 'tutte', mostraOgg = false;
+function setFiltro(f) { filtro = f; disegna(); }
+function toggleOgg() { mostraOgg = !mostraOgg; disegna(); }
 function toggleValore() { valore = !valore; try { localStorage.setItem(VAL_KEY, valore ? 'si' : 'no'); } catch (e) {} disegna(); }
 function setSel(grp, k, v) { if (v) sel[grp][k] = true; else delete sel[grp][k]; salvaSel(); disegna(); }
 function tutte(v) { candidate().concat(Object.keys(SPECIALI)).forEach(k => { if (v) sel.auto[k] = true; else delete sel.auto[k]; }); salvaSel(); disegna(); }
 
 function controlli() {
   const el = document.getElementById('controlli');
+  if (tab === 'tutte') {
+    const f = (id, t) => `<button class="btn ${filtro === id ? 'on' : ''}" onclick="setFiltro('${id}')">${t}</button>`;
+    el.innerHTML = `<h2>📋 Tutte le scatole</h2><div class="nota">Mostra ogni scatola con la spunta del furgone e dell'auto. Quelle senza spunta sono ancora da destinare.</div>
+      <div class="fil">${f('tutte', 'Tutte')}${f('furgone', '🚚 Furgone')}${f('auto', '🚗 Auto')}${f('da', '❓ Da destinare')}</div>
+      <div class="toggle" style="margin-top:8px;"><button class="sw ${mostraOgg ? 'on' : ''}" onclick="toggleOgg()" aria-label="Mostra oggetti"></button><span>Mostra anche gli oggetti</span></div>`;
+    return;
+  }
   if (tab === 'furgone') {
     const n = candidate().filter(k => stato.furgone.keys[k]).length;
     el.innerHTML = `<h2>🚚 Lista furgone</h2><div class="nota">Le scatole sono quelle scelte nel pannello <b>Furgone</b> dell'app principale (${n} scelte). Per cambiarle torna lì: questa lista si aggiorna da sola.</div>
@@ -147,9 +165,42 @@ function controlli() {
 function righeOggetti(ks) {
   return (stato.scatole[ks] || []).map(o => `<tr><td class="q">•</td><td>${esc(o.nome)}${o.pericolo ? ' <span class="pe">⚠️ PERICOLO</span>' : ''}</td>${valore ? `<td class="v">${o.valore != null && !isNaN(o.valore) ? chf(Number(o.valore)) : '—'}</td>` : ''}</tr>`).join('');
 }
+function destinazione(k) {
+  const f = !SPECIALI[k] && !!stato.furgone.keys[k] || (SPECIALI[k] && !!sel.furgoneExtra[k]);
+  const a = k === 'auto' || !!sel.auto[k];
+  return { f, a, da: !f && !a };
+}
+function disegnaTutte() {
+  const doc = document.getElementById('doc');
+  const base = candidate();
+  const spe = ['auto', 'fuori', 'bozza'].filter(k => (stato.scatole[k] || []).length);
+  let ks = [...base, ...spe];
+  let totF = 0, totA = 0, totD = 0, nF = 0, nA = 0, nD = 0, nBoth = 0;
+  const peso = k => SPECIALI[k] || k === 'bozza' ? 0 : num0((stato.meta[k] || {}).peso);
+  ks.forEach(k => { const d = destinazione(k); const w = peso(k); if (d.f) { nF++; totF += w; } if (d.a) { nA++; totA += w; } if (d.da) { nD++; totD += w; } if (d.f && d.a) nBoth++; });
+  const vis = ks.filter(k => { const d = destinazione(k); return filtro === 'tutte' || (filtro === 'furgone' && d.f) || (filtro === 'auto' && d.a) || (filtro === 'da' && d.da); });
+  const dove = k => isSpeciale(k) ? '—' : (isDep(k) ? 'Box storage' : 'Casa');
+  const ck = v => v ? '☑' : '☐';
+  const righe = vis.map(k => {
+    const m = stato.meta[k] || {}, d = destinazione(k);
+    const dim = (num0(m.lung) && num0(m.prof) && num0(m.alt)) ? m.lung + '×' + m.prof + '×' + m.alt : '—';
+    const w = peso(k);
+    const nome = SPECIALI[k] || (k === 'bozza' ? '📝 Bozza / Da valutare' : nomeScatola(k));
+    let r = `<tr class="${d.da ? 'da' : ''}"><td class="n">${esc(isSpeciale(k) ? '' : codice(k))}</td><td>${esc(nome)}${figlie(k).length ? ' <span class="nota">(contiene ' + figlie(k).join(' e ') + ')</span>' : ''}${d.f && d.a ? ' <b style="color:#c53030">⚠️ in entrambe</b>' : ''}</td><td class="v">${w ? kgTxt(w) : '—'}</td><td>${dim}</td><td class="c">${(stato.scatole[k] || []).length}</td><td>${dove(k)}</td><td class="c">${ck(d.f)}</td><td class="c">${ck(d.a)}</td><td class="c">${d.da ? '❓' : ''}</td></tr>`;
+    if (mostraOgg) {
+      const og = [...(stato.scatole[k] || []), ...figlie(k).flatMap(f => stato.scatole[f] || [])];
+      if (og.length) r += `<tr class="og"><td></td><td colspan="8">${og.map(o => esc(o.nome)).join(' · ')}</td></tr>`;
+    }
+    return r;
+  }).join('');
+  doc.innerHTML = `<h1>Elenco completo delle scatole</h1><div class="sub">${new Date().toLocaleDateString('it-IT')}</div>
+    <div class="riepilogo">${ks.length} voci · 🚚 furgone ${nF}${totF ? ' (' + kgTxt(totF) + ')' : ''} · 🚗 auto ${nA}${totA ? ' (' + kgTxt(totA) + ')' : ''} · ❓ da destinare ${nD}${totD ? ' (' + kgTxt(totD) + ')' : ''}${nBoth ? ' · ⚠️ ' + nBoth + ' in entrambe' : ''}</div>
+    <table class="tut"><thead><tr><th>N.</th><th>Nome</th><th>Peso</th><th>Misure</th><th>Ogg.</th><th>Dove</th><th>🚚</th><th>🚗</th><th>❓</th></tr></thead><tbody>${righe || '<tr><td colspan="9" class="vuoto">Nessuna scatola per questo filtro.</td></tr>'}</tbody></table>`;
+}
 function disegna() {
   leggi2();
   controlli();
+  if (tab === 'tutte') { document.getElementById('sw-valore').classList.toggle('on', valore); disegnaTutte(); return; }
   const sw = document.getElementById('sw-valore'); sw.classList.toggle('on', valore);
   const ks = chiaviLista(tab);
   const doc = document.getElementById('doc');
