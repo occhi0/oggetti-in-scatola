@@ -223,6 +223,16 @@ main { padding: 16px; max-width: 600px; margin: 0 auto; }
 #dim-row .x { color:#a0aec0; font-weight:700; }
 #dim-row #dim-peso { width:84px; }
 #dim-volume { font-size:0.8rem; color:#276749; font-weight:700; margin-top:6px; min-height:1em; }
+#piano-furgone { background: #fffaf0; border-radius: 12px; padding: 8px 14px; margin-bottom: 12px; font-size: 0.85rem; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+#piano-furgone summary { cursor: pointer; font-weight: 700; color: #7b341e; padding: 4px 0; }
+#piano-furgone .fg-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin-top: 4px; background: #fff; border-radius: 8px; }
+#piano-furgone .fg-row .fg-n { flex: 1; min-width: 0; color: #2d3748; }
+#piano-furgone .fg-row small { display: block; color: #718096; }
+#piano-furgone input[type=number] { width: 80px; padding: 6px; border: 1px solid #fbd38d; border-radius: 8px; font-size: 0.85rem; }
+#piano-furgone .fg-btn { padding: 7px 10px; border: 1px solid #dd6b20; background: #fff; color: #7b341e; border-radius: 8px; font-size: 0.8rem; font-weight: 700; margin: 4px 4px 0 0; cursor: pointer; }
+#piano-furgone .fg-tot { margin-top: 8px; padding: 8px; background: #fff; border-radius: 8px; font-weight: 700; color: #2d3748; }
+#piano-furgone .fg-avv { margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: #fff5f5; color: #c53030; font-weight: 700; }
+#piano-furgone .fg-ok { margin-top: 6px; color: #276749; }
 #piano-storage { background: #ebf8ff; border-radius: 12px; padding: 8px 14px; margin-bottom: 12px; font-size: 0.85rem; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
 #piano-storage summary { cursor: pointer; font-weight: 700; color: #2c5282; padding: 4px 0; }
 #piano-storage .ps-sez { font-weight: 700; font-size: 0.78rem; text-transform: uppercase; letter-spacing: .4px; color: #2c5282; margin: 10px 0 4px; }
@@ -611,6 +621,7 @@ footer {
     <details id="riepilogo-doppioni"></details>
     <details id="riepilogo-pericolosi"></details>
     <details id="piano-storage"></details>
+    <details id="piano-furgone"></details>
     <div id="scatole-container">
       <div id="empty-state">
         <div class="emoji">🧳</div>
@@ -656,6 +667,8 @@ function salvaDati() { localStorage.setItem(STORAGE_KEY, JSON.stringify(stato));
 let stato = caricaDati();
 if (!stato.scatole[stato.scatolaAttiva]) stato.scatole[stato.scatolaAttiva] = [];
 if (!stato.bloccate) stato.bloccate = {};
+if (!stato.furgone) stato.furgone = { portata: '', volume: '', keys: {} };
+if (!stato.furgone.keys) stato.furgone.keys = {};
 if (!stato.annidate) stato.annidate = {};  // { scatolaInterna: scatolaContenitore }
 if (!stato.meta) stato.meta = {};
 if (!stato.ignoraDup) stato.ignoraDup = {};
@@ -1562,7 +1575,7 @@ function stampaListaScatole() {
     const m = stato.meta[k] || {};
     const kg = pesoKg(m), l = volumeLitri(m);
     totKg += kg; totL += l; if (!kg) senzaPeso++;
-    const dove = isDepositata(k) ? 'Box storage' : (m.stanza === 'auto' ? 'Auto' : 'Casa');
+    const dove = isDepositata(k) ? 'Box storage' : (inFurgone(k) ? 'Furgone' : (m.stanza === 'auto' ? 'Auto' : 'Casa'));
     const per = pericolosiInBox(k).length;
     const nome = ((isContenitore(k) ? tipoInfo(k).ico + ' ' + tipoInfo(k).n + (m.nome ? ': ' : '') : '') + (m.nome || '').trim() + (figlieDi(k).length ? ' (contiene ' + figlieDi(k).join(' e ') + ')' : '')).trim();
     if (solo) return `<tr><td class="n">${escH(codiceScatola(k))}</td><td class="r">${kg ? escH(fmtKg(kg)) : '—'}</td><td class="r">${fmtDim(m) ? escH(fmtDim(m)) : '—'}</td></tr>`;
@@ -2247,6 +2260,7 @@ function aggiornaUIInterna() {
   calcolaDoppioni();
   aggiornaRiepilogoVolume();
   renderPianoStorage();
+  renderFurgone();
   renderPericolosi();
   aggiornaCategorieSuggerite();
   const numeroEl = document.getElementById('numero-scatola');
@@ -2381,7 +2395,7 @@ function prossimaChiaveCont() { return Math.max(BASE_CONT, ...Object.keys(stato.
 function rekeyScatola(a, b) {
   a = String(a); b = String(b);
   const mv = (o) => { if (o && Object.prototype.hasOwnProperty.call(o, a)) { o[b] = o[a]; delete o[a]; } };
-  mv(stato.scatole); mv(stato.meta); mv(stato.bloccate); mv(stato.storage.box);
+  mv(stato.scatole); mv(stato.meta); mv(stato.bloccate); mv(stato.storage.box); mv(stato.furgone.keys);
   stato.storage.fisse = (stato.storage.fisse || []).map(c => ({ g: c.g, keys: c.keys.map(x => String(x) === a ? (typeof x === 'number' ? Number(b) : b) : x) }));
   const nuoveAnn = {};
   Object.keys(stato.annidate || {}).forEach(f => { const m = stato.annidate[f]; nuoveAnn[String(f) === a ? b : f] = String(m) === a ? b : m; });
@@ -2431,6 +2445,57 @@ function confermaContenitore() {
   stato.scatolaAttiva = Number(k);
   salvaDati(); chiudiContenitore(); caricaMetaAttiva(); aggiornaUI();
   mostraToast(`${tipoInfo(k).ico} ${labelScatola(k)} pronto: inserisci peso e misure`);
+}
+
+
+// ── FURGONE: scatole e contenitori che verranno caricati sul furgone del trasloco ──
+function inFurgone(k) { return !!(stato.furgone && stato.furgone.keys[k]); }
+function fgChiavi() {
+  return Object.keys(stato.scatole)
+    .filter(k => !isChiaveSpeciale(k) && !isDepositata(k) && !isAnnidata(k) && haContenuto(k) && (stato.meta[k] || {}).stanza !== 'auto')
+    .sort((a, b) => Number(a) - Number(b));
+}
+function fgToggle(k, v) { if (v) stato.furgone.keys[k] = true; else delete stato.furgone.keys[k]; salvaDati(); renderFurgone(); }
+function fgTutte(v) { fgChiavi().forEach(k => { if (v) stato.furgone.keys[k] = true; else delete stato.furgone.keys[k]; }); salvaDati(); renderFurgone(); }
+function fgCap(campo, val) { stato.furgone[campo] = val; salvaDati(); renderFurgone(true); }
+function fgStampa() {
+  const sel = fgChiavi().filter(inFurgone);
+  if (!sel.length) { mostraToast('⚠️ Nessuna scatola nel furgone'); return; }
+  const salvata = new Set(selezionate);
+  selezionate.clear(); sel.forEach(k => selezionate.add(k));
+  try { stampaListaScatole(); } finally { selezionate.clear(); salvata.forEach(x => selezionate.add(x)); }
+}
+function renderFurgone(mantieniFocus) {
+  const el = document.getElementById('piano-furgone');
+  if (!el) return;
+  const chiavi = fgChiavi();
+  if (!chiavi.length) { el.style.display = 'none'; return; }
+  el.style.display = 'block';
+  const sel = chiavi.filter(inFurgone);
+  const kg = sel.reduce((a, k) => a + pesoKg(stato.meta[k]), 0);
+  const lt = sel.reduce((a, k) => a + volumeLitri(stato.meta[k]), 0);
+  const senza = sel.filter(k => !(pesoKg(stato.meta[k]) > 0) || !(volumeLitri(stato.meta[k]) > 0)).length;
+  const portata = num0(stato.furgone.portata), volCap = num0(stato.furgone.volume) * 1000;
+  let avv = '';
+  if (portata && kg > portata) avv += `<div class="fg-avv">⚠️ Peso oltre la portata: ${escH(fmtKg(kg))} su ${escH(fmtKg(portata))} (+${escH(fmtKg(kg - portata))})</div>`;
+  else if (portata && sel.length) avv += `<div class="fg-ok">✅ Peso entro la portata (restano ${escH(fmtKg(portata - kg))})</div>`;
+  if (volCap && lt > volCap) avv += `<div class="fg-avv">⚠️ Volume oltre il cassone: ${escH(fmtLitri(lt))} su ${escH(fmtLitri(volCap))}</div>`;
+  else if (volCap && sel.length) avv += `<div class="fg-ok">✅ Volume entro il cassone (restano ${escH(fmtLitri(volCap - lt))}, somma dei volumi: non conta gli spazi vuoti)</div>`;
+  const righe = chiavi.map(k => {
+    const m = stato.meta[k] || {};
+    const info = [fmtDim(m), pesoKg(m) ? fmtKg(pesoKg(m)) : '⚠️ senza peso'].filter(Boolean).join(' · ');
+    return `<label class="fg-row"><input type="checkbox" ${inFurgone(k) ? 'checked' : ''} onchange="fgToggle('${k}', this.checked)" /><span class="fg-n">${escH(labelScatola(k))}<small>${escH(info)}</small></span></label>`;
+  }).join('');
+  const aperto = el.open;
+  el.innerHTML = `<summary>🚚 Furgone (${sel.length} su ${chiavi.length} · ${escH(fmtKg(kg))})</summary>
+    <div style="margin-top:6px;">
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">Portata utile <input type="number" inputmode="decimal" min="0" value="${escH(String(stato.furgone.portata || ''))}" placeholder="kg" onchange="fgCap('portata', this.value)" /> kg · Cassone <input type="number" inputmode="decimal" min="0" step="0.1" value="${escH(String(stato.furgone.volume || ''))}" placeholder="m³" onchange="fgCap('volume', this.value)" /> m³ <small style="color:#718096">(facoltativi: servono solo per gli avvisi)</small></div>
+      <div><button class="fg-btn" onclick="fgTutte(true)">Seleziona tutte</button><button class="fg-btn" onclick="fgTutte(false)">Deseleziona</button><button class="fg-btn" onclick="fgStampa()">🖨️ Stampa elenco furgone</button></div>
+      ${righe}
+      <div class="fg-tot">🚚 Nel furgone: ${sel.length} ${sel.length === 1 ? 'scatola' : 'scatole'} · ${escH(fmtKg(kg))}${lt ? ' · ' + escH(fmtLitri(lt)) : ''}${senza ? ' <small style="font-weight:400;color:#c05621">(' + senza + ' senza peso o misure)</small>' : ''}</div>
+      ${avv}
+    </div>`;
+  el.open = aperto;
 }
 
 // ── ANNIDAMENTO: scatole messe dentro un'altra scatola (non contano né compaiono due volte) ──
