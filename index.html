@@ -525,6 +525,9 @@ footer {
     </label>
   </div>
 
+  <!-- Valore simbolico per gli oggetti senza valore -->
+  <button id="btn-valore-simbolico" onclick="valoreSimbolico()" style="width:100%; background:white; color:#2b6cb0; border:2px solid #2b6cb0; border-radius:10px; padding:10px; font-size:0.85rem; font-weight:700; cursor:pointer; margin-bottom:12px;">💰 Valore simbolico agli oggetti senza valore</button>
+
   <!-- Sincronizzazione tra dispositivi -->
   <div id="sync-bar" style="display:flex; gap:8px; margin-bottom:16px;">
     <button id="btn-esporta-dati" style="flex:1; background:white; color:#2b6cb0; border:2px solid #2b6cb0; border-radius:10px; padding:10px; font-size:0.85rem; font-weight:700; cursor:pointer;">⬇️ Esporta dati</button>
@@ -720,6 +723,27 @@ function mostraToast(msg, azione) {
       t.classList.remove('visibile');
     });
   }
+}
+
+// ── VALORE SIMBOLICO: dà un valore a tutti gli oggetti che non ne hanno ─────────
+function haValore(o) { return o.valore !== null && o.valore !== undefined && o.valore !== '' && !isNaN(o.valore); }
+function valoreSimbolico() {
+  const senza = [];
+  Object.keys(stato.scatole).forEach(k => (stato.scatole[k] || []).forEach(o => { if (!haValore(o)) senza.push(o); }));
+  if (!senza.length) { mostraToast('✅ Tutti gli oggetti hanno già un valore'); return; }
+  const s = prompt(`Ci sono ${senza.length} oggetti senza valore.\nQuale valore simbolico in CHF vuoi dare a ciascuno?\n(gli oggetti che hanno già un valore non cambiano)`, '1');
+  if (s === null) return;
+  const v = parseFloat(String(s).replace(',', '.').trim());
+  if (isNaN(v) || v < 0) { alert('Valore non valido.'); return; }
+  if (!confirm(`Dare CHF ${v.toFixed(2)} a ${senza.length} oggetti senza valore?\nTotale aggiunto: CHF ${(v * senza.length).toFixed(2)}`)) return;
+  try { localStorage.setItem(STORAGE_KEY + '-pre-valore-simbolico', JSON.stringify(stato)); } catch (e) {}
+  senza.forEach(o => { o.valore = v; });
+  salvaDati();
+  aggiornaUI();
+  mostraToast(`💰 CHF ${v.toFixed(2)} dato a ${senza.length} oggetti`, { label: 'Annulla', onClick: () => {
+    senza.forEach(o => { o.valore = null; });
+    salvaDati(); aggiornaUI(); mostraToast('↩️ Valori simbolici tolti');
+  } });
 }
 
 // ── DOPPIONI (segnalazione, mai bloccante) ───────────────────────────────────
