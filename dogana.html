@@ -52,6 +52,13 @@ table.tut td.c { text-align: center; font-size: 1.05rem; width: 34px; }
 table.tut td.n { font-weight: 800; text-align: center; width: 34px; }
 table.tut tr.da td { background: #fffaf0; }
 table.tut tr.og td { background: #f7fafc; color: #4a5568; font-size: 0.75rem; }
+.capi { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; margin-top: 6px; }
+.capi span { flex: 1; }
+.capi input { width: 90px; padding: 6px; border: 1px solid #cbd5e0; border-radius: 6px; font-size: 0.9rem; text-align: right; }
+.barra { height: 8px; background: #e2e8f0; border-radius: 4px; overflow: hidden; margin: 3px 0 8px; }
+.barra div { height: 100%; }
+.esito { font-size: 0.9rem; font-weight: 700; margin-top: 8px; }
+.esito.ok { color: #2f855a; } .esito.ko { color: #c53030; }
 .fil .btn.on { background: #2b6cb0; color: #fff; }
 @media print {
   @page { size: A4 portrait; margin: 12mm; }
@@ -75,6 +82,7 @@ table.tut tr.og td { background: #f7fafc; color: #4a5568; font-size: 0.75rem; }
     <button class="tab" id="tab-auto" onclick="vai('auto')">🚗 Auto</button>
     <button class="tab" id="tab-tutte" onclick="vai('tutte')">📋 Tutte</button>
   </div>
+  <div class="card no-print" id="capienza" style="display:none"></div>
   <div class="card no-print" id="controlli"></div>
   <div class="card no-print">
     <div class="toggle"><button class="sw" id="sw-valore" onclick="toggleValore()" aria-label="Includi valore"></button><span>Includi valore (CHF)</span></div>
@@ -94,6 +102,8 @@ let stato = { scatole: {}, meta: {}, storage: { box: {} }, furgone: { keys: {} }
 let sel = { auto: {}, furgoneExtra: {} };
 let tab = 'furgone';
 let valore = true;
+const CAP_KEY = 'dogana-auto-capienza-v1';     // capienza auto e box tetto (solo in questa pagina)
+let cap = { bag: 1237, carico: '', box: false, boxL: 400, tetto: 75, boxKg: 20 };
 
 function leggi() {
   try { const r = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); if (r) stato = Object.assign({ scatole: {}, meta: {}, storage: { box: {} }, furgone: { keys: {} }, annidate: {} }, r); } catch (e) {}
@@ -104,6 +114,7 @@ function leggi() {
   if (!stato.annidate) stato.annidate = {};
   try { const s = JSON.parse(localStorage.getItem(SEL_KEY) || 'null'); if (s) sel = Object.assign({ auto: {}, furgoneExtra: {} }, s); } catch (e) {}
   valore = localStorage.getItem(VAL_KEY) !== 'no';
+  try { const c = JSON.parse(localStorage.getItem(CAP_KEY) || 'null'); if (c) cap = Object.assign(cap, c); } catch (e) {}
 }
 function salvaSel() { try { localStorage.setItem(SEL_KEY, JSON.stringify(sel)); } catch (e) {} }
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -204,22 +215,59 @@ function disegnaTutte() {
     <div class="riepilogo">${ks.length} voci · 🚚 furgone ${nF}${totF ? ' (' + kgTxt(totF) + ')' : ''} · 🚗 auto ${nA}${totA ? ' (' + kgTxt(totA) + ')' : ''} · ❓ da destinare ${nD}${totD ? ' (' + kgTxt(totD) + ')' : ''}${nBoth ? ' · ⚠️ ' + nBoth + ' in entrambe' : ''}</div>
     <table class="tut"><thead><tr><th>N.</th><th>Nome</th><th>Peso</th><th>Misure</th><th>Ogg.</th><th>Dove</th><th>🚚</th><th>🚗</th><th>❓</th></tr></thead><tbody>${righe || '<tr><td colspan="9" class="vuoto">Nessuna scatola per questo filtro.</td></tr>'}</tbody></table>`;
 }
+function setCap(k, v) {
+  if (k === 'box') cap.box = !!v;
+  else { const t = String(v).replace(',', '.').trim(); cap[k] = t === '' ? '' : (isNaN(parseFloat(t)) ? '' : parseFloat(t)); }
+  try { localStorage.setItem(CAP_KEY, JSON.stringify(cap)); } catch (e) {}
+  disegna();
+}
+function rigaCap(nome, usato, capac, fmt) {
+  if (!capac) return `<div class="esito">${nome}: ${fmt(usato)} <span class="nota">(inserisci la capacità per vedere la differenza)</span></div>`;
+  const diff = capac - usato, ok = diff >= 0, perc = Math.min(100, usato / capac * 100);
+  return `<div class="esito ${ok ? 'ok' : 'ko'}">${nome}: ${fmt(usato)} su ${fmt(capac)} → ${ok ? 'restano ' + fmt(diff) : '⚠️ oltre di ' + fmt(-diff)}</div>
+    <div class="barra"><div style="width:${perc.toFixed(0)}%;background:${ok ? (perc > 85 ? '#d69e2e' : '#38a169') : '#c53030'}"></div></div>`;
+}
+function disegnaCapienza(kg, litri, senzaMis, senzaPeso) {
+  const el = document.getElementById('capienza');
+  if (tab !== 'auto') { el.style.display = 'none'; return; }
+  el.style.display = '';
+  const val = k => (cap[k] === '' || cap[k] == null) ? '' : cap[k];
+  const inp = (k, lab, unit, ph) => `<label class="capi"><span>${lab}</span><input type="number" inputmode="decimal" min="0" value="${val(k)}" placeholder="${ph || ''}" onchange="setCap('${k}', this.value)" /> ${unit}</label>`;
+  const capV = num0(cap.bag) + (cap.box ? num0(cap.boxL) : 0);
+  const pesoBox = cap.box ? num0(cap.boxKg) : 0;
+  const maxBox = cap.box ? Math.max(0, num0(cap.tetto) - pesoBox) : 0;
+  let h = `<h2>🚗 Capienza auto</h2>
+    ${inp('bag', 'Bagagliaio (sedili posteriori abbattuti)', 'L', '1237')}
+    ${inp('carico', 'Carico utile disponibile <small class="nota">(libretto: F.2 − G, meno il peso delle persone)</small>', 'kg', 'dal libretto')}
+    <button class="btn ${cap.box ? 'pri' : ''}" onclick="setCap('box', ${!cap.box})">${cap.box ? '✅ Box tetto aggiunto (tocca per togliere)' : '📦 + Box tetto'}</button>`;
+  if (cap.box) h += `${inp('boxL', 'Volume box tetto', 'L', '400')}${inp('boxKg', 'Peso box + barre', 'kg', '20')}${inp('tetto', 'Carico massimo sul tetto', 'kg', '75')}`;
+  h += rigaCap('📐 Volume', litri, capV, volTxt);
+  h += rigaCap('⚖️ Peso', kg + pesoBox, num0(cap.carico), kgTxt);
+  if (cap.box) h += `<div class="nota">Nel box tetto puoi mettere al massimo <b>${kgTxt(maxBox)}</b> (carico sul tetto meno box e barre). Il peso di box e barre è già contato nel peso.</div>`;
+  const avv = [];
+  if (senzaMis) avv.push(`${senzaMis} ${senzaMis === 1 ? 'scatola' : 'scatole'} senza misure (volume non contato)`);
+  if (senzaPeso) avv.push(`${senzaPeso} ${senzaPeso === 1 ? 'scatola' : 'scatole'} senza peso`);
+  if (avv.length) h += `<div class="nota">⚠️ ${avv.join(' · ')}</div>`;
+  h += `<div class="nota" style="margin-top:6px">Il volume è la somma dei volumi delle scatole: in pratica le scatole riempiono il bagagliaio meno del dato ufficiale, tieni un margine. Dati Golf 8 berlina indicativi, verifica sul libretto.</div>`;
+  el.innerHTML = h;
+}
 function disegna() {
   leggi2();
   controlli();
+  if (tab !== 'auto') disegnaCapienza(0, 0, 0, 0);
   if (tab === 'tutte') { document.getElementById('sw-valore').classList.toggle('on', valore); disegnaTutte(); return; }
   const sw = document.getElementById('sw-valore'); sw.classList.toggle('on', valore);
   const ks = chiaviLista(tab);
   const doc = document.getElementById('doc');
   const titolo = tab === 'furgone' ? 'Elenco masserizie – Furgone' : 'Elenco masserizie – Auto';
-  if (!ks.length) { doc.innerHTML = `<h1>${titolo}</h1><div class="vuoto">Nessuna scatola scelta.</div>`; return; }
-  let nOgg = 0, kgTot = 0, valTot = 0, volTot = 0, senzaMis = 0;
+  if (!ks.length) { disegnaCapienza(0, 0, 0, 0); doc.innerHTML = `<h1>${titolo}</h1><div class="vuoto">Nessuna scatola scelta.</div>`; return; }
+  let nOgg = 0, kgTot = 0, valTot = 0, volTot = 0, senzaMis = 0, senzaPeso = 0;
   const blocchi = ks.map(k => {
     const m = stato.meta[k] || {};
     const sotto = figlie(k);
     const kg = SPECIALI[k] ? 0 : num0(m.peso);
     kgTot += kg;
-    if (!SPECIALI[k]) { const v = volL(m); volTot += v; if (!v) senzaMis++; }
+    if (!SPECIALI[k]) { const v = volL(m); volTot += v; if (!v) senzaMis++; if (!kg) senzaPeso++; }
     const ogg = stato.scatole[k] || [];
     let righe = righeOggetti(k);
     nOgg += ogg.length; ogg.forEach(o => { if (o.valore != null && !isNaN(o.valore)) valTot += Number(o.valore); });
@@ -232,6 +280,7 @@ function disegna() {
     return `<div class="scat"><h3><b>${esc(SPECIALI[k] ? SPECIALI[k] : (Number(k) > BASE_CONT ? codice(k) + ' · ' : '') + nomeScatola(k))}</b><span>${[kg ? kgTxt(kg) : '', dim].filter(Boolean).join(' · ')}</span></h3>
       <table>${righe || '<tr><td class="vuoto" colspan="3">Nessun oggetto</td></tr>'}</table></div>`;
   }).join('');
+  disegnaCapienza(kgTot, volTot, senzaMis, senzaPeso);
   const nScat = ks.filter(k => !SPECIALI[k]).length;
   doc.innerHTML = `<h1>${titolo}</h1><div class="sub">${new Date().toLocaleDateString('it-IT')}</div>
     <div class="riepilogo">${nScat} ${nScat === 1 ? 'scatola/contenitore' : 'scatole/contenitori'}${ks.length > nScat ? ' + varie' : ''} · ${nOgg} oggetti${kgTot ? ' · ' + kgTxt(kgTot) : ''}${volTot ? ' · ' + volTxt(volTot) : ''}${volTot && senzaMis ? ' (' + senzaMis + ' senza misure)' : ''}${valore && valTot ? ' · valore ' + chf(valTot) : ''}</div>${blocchi}`;
