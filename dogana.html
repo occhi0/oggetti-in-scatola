@@ -106,6 +106,8 @@ function salvaSel() { try { localStorage.setItem(SEL_KEY, JSON.stringify(sel)); 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const num0 = v => { const n = parseFloat(v); return (!isNaN(n) && n > 0) ? n : 0; };
 const kgTxt = v => v.toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' kg';
+const volL = m => { const l = num0(m.lung), p = num0(m.prof), h = num0(m.alt); return (l && p && h) ? l * p * h / 1000 : 0; };
+const volTxt = v => v >= 1000 ? (v / 1000).toLocaleString('it-IT', { maximumFractionDigits: 2 }) + ' m³' : v.toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' L';
 const chf = v => 'CHF ' + v.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const isSpeciale = k => ['bozza', 'fuori', 'auto'].includes(k);
 const isAnnidata = k => !!stato.annidate[k];
@@ -208,12 +210,13 @@ function disegna() {
   const doc = document.getElementById('doc');
   const titolo = tab === 'furgone' ? 'Elenco masserizie – Furgone' : 'Elenco masserizie – Auto';
   if (!ks.length) { doc.innerHTML = `<h1>${titolo}</h1><div class="vuoto">Nessuna scatola scelta.</div>`; return; }
-  let nOgg = 0, kgTot = 0, valTot = 0;
+  let nOgg = 0, kgTot = 0, valTot = 0, volTot = 0, senzaMis = 0;
   const blocchi = ks.map(k => {
     const m = stato.meta[k] || {};
     const sotto = figlie(k);
     const kg = SPECIALI[k] ? 0 : num0(m.peso);
     kgTot += kg;
+    if (!SPECIALI[k]) { const v = volL(m); volTot += v; if (!v) senzaMis++; }
     const ogg = stato.scatole[k] || [];
     let righe = righeOggetti(k);
     nOgg += ogg.length; ogg.forEach(o => { if (o.valore != null && !isNaN(o.valore)) valTot += Number(o.valore); });
@@ -228,7 +231,7 @@ function disegna() {
   }).join('');
   const nScat = ks.filter(k => !SPECIALI[k]).length;
   doc.innerHTML = `<h1>${titolo}</h1><div class="sub">${new Date().toLocaleDateString('it-IT')}</div>
-    <div class="riepilogo">${nScat} ${nScat === 1 ? 'scatola/contenitore' : 'scatole/contenitori'}${ks.length > nScat ? ' + varie' : ''} · ${nOgg} oggetti${kgTot ? ' · ' + kgTxt(kgTot) : ''}${valore && valTot ? ' · valore ' + chf(valTot) : ''}</div>${blocchi}`;
+    <div class="riepilogo">${nScat} ${nScat === 1 ? 'scatola/contenitore' : 'scatole/contenitori'}${ks.length > nScat ? ' + varie' : ''} · ${nOgg} oggetti${kgTot ? ' · ' + kgTxt(kgTot) : ''}${volTot ? ' · ' + volTxt(volTot) : ''}${volTot && senzaMis ? ' (' + senzaMis + ' senza misure)' : ''}${valore && valTot ? ' · valore ' + chf(valTot) : ''}</div>${blocchi}`;
 }
 function leggi2() { leggi(); }
 window.addEventListener('storage', e => { if (!e.key || e.key === STORAGE_KEY) disegna(); });
