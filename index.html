@@ -532,7 +532,9 @@ footer {
   <div id="sync-bar" style="display:flex; gap:8px; margin-bottom:16px;">
     <button id="btn-esporta-dati" style="flex:1; background:white; color:#2b6cb0; border:2px solid #2b6cb0; border-radius:10px; padding:10px; font-size:0.85rem; font-weight:700; cursor:pointer;">⬇️ Esporta dati</button>
     <button id="btn-importa-dati" style="flex:1; background:white; color:#2b6cb0; border:2px solid #2b6cb0; border-radius:10px; padding:10px; font-size:0.85rem; font-weight:700; cursor:pointer;">⬆️ Unisci dati</button>
+    <button id="btn-sostituisci-dati" style="flex:1; background:white; color:#c05621; border:2px solid #c05621; border-radius:10px; padding:10px; font-size:0.85rem; font-weight:700; cursor:pointer;">🔄 Aggiorna dati</button>
     <input type="file" id="file-importa" accept="application/json" style="display:none;" />
+    <input type="file" id="file-sostituisci" accept="application/json" style="display:none;" />
   </div>
 
   <!-- Scatola attiva -->
@@ -1084,6 +1086,43 @@ fileImporta.addEventListener('change', (e) => {
   };
   reader.readAsText(file);
 });
+
+// ── SOSTITUISCI DATI: i dati di questo dispositivo diventano identici al file ──
+const BACKUP_SOST_KEY = STORAGE_KEY + '-prima-di-sostituire';
+const contaDati = d => { const sc = d.scatole || {}; let o = 0; Object.keys(sc).forEach(k => o += (sc[k] || []).length); return { s: Object.keys(sc).filter(k => (sc[k] || []).length).length, o }; };
+const fileSostituisci = document.getElementById('file-sostituisci');
+document.getElementById('btn-sostituisci-dati').addEventListener('click', () => { fileSostituisci.value = ''; fileSostituisci.click(); });
+fileSostituisci.addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    let importato;
+    try { importato = JSON.parse(ev.target.result); if (!importato || typeof importato.scatole !== 'object') throw 0; }
+    catch (err) { alert('Il file selezionato non è valido. Assicurati di aver scelto un file esportato da questa app.'); return; }
+    const qui = contaDati(stato), fi = contaDati(importato);
+    if (!confirm(`🔄 AGGIORNA DATI (sostituisce tutto)\n\nFile: ${file.name}\n• nel file: ${fi.s} scatole con oggetti, ${fi.o} oggetti\n• ora qui: ${qui.s} scatole con oggetti, ${qui.o} oggetti\n\nTutti i dati di questo dispositivo saranno sostituiti da quelli del file (anche peso, misure, annidate, furgone, box storage).\nPrima viene salvata una copia di sicurezza in questo browser e potrai annullare.\n\nContinuare?`)) return;
+    try {
+      localStorage.setItem(BACKUP_SOST_KEY, JSON.stringify(stato));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(importato));
+      sessionStorage.setItem('oggetti-sostituiti', `${fi.s}|${fi.o}`);
+    } catch (err) { alert('Errore nel salvataggio: dati non modificati.'); return; }
+    location.reload();
+  };
+  reader.readAsText(file);
+});
+(function avvisoDopoSostituzione() {
+  const info = sessionStorage.getItem('oggetti-sostituiti');
+  if (!info) return;
+  sessionStorage.removeItem('oggetti-sostituiti');
+  const [ns, no] = info.split('|');
+  setTimeout(() => mostraToast(`🔄 Dati aggiornati: ${ns} scatole, ${no} oggetti`, { label: 'Annulla', onClick: () => {
+    const b = localStorage.getItem(BACKUP_SOST_KEY);
+    if (!b) return;
+    localStorage.setItem(STORAGE_KEY, b);
+    location.reload();
+  } }), 300);
+})();
 
 // ── HELPER ETICHETTA SCATOLA ────────────────────────────────────────────────────
 function labelScatola(key) {
