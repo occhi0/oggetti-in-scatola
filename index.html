@@ -1002,14 +1002,14 @@ valoreInput.addEventListener('keydown', e => { if (e.key === 'Enter') aggiungiOg
 
 // ── EXPORT / IMPORT DATI (sincronizzazione manuale tra dispositivi) ────────────
 // Scelte della pagina Liste dogana (lista auto, varie furgone, capienza auto): viaggiano nel file come "dogana"
-const DOGANA_KEYS = { sel: 'dogana-selezione-v1', cap: 'dogana-auto-capienza-v1', valore: 'dogana-valore-v1' };
+const DOGANA_KEYS = { sel: 'dogana-selezione-v1', cap: 'dogana-auto-capienza-v1', valore: 'dogana-valore-v1', doc: 'dogana-documenti-v1' };
 function leggiDogana() {
   const d = {};
   Object.keys(DOGANA_KEYS).forEach(k => { const v = localStorage.getItem(DOGANA_KEYS[k]); if (v !== null) d[k] = v; });
   return d;
 }
-function scriviDogana(d) {
-  Object.keys(DOGANA_KEYS).forEach(k => { if (typeof d[k] === 'string') localStorage.setItem(DOGANA_KEYS[k], d[k]); else localStorage.removeItem(DOGANA_KEYS[k]); });
+function scriviDogana(d, rimuoviMancanti) {   // file senza una voce (es. esportato prima): quella voce qui resta com'è
+  Object.keys(DOGANA_KEYS).forEach(k => { if (typeof d[k] === 'string') localStorage.setItem(DOGANA_KEYS[k], d[k]); else if (rimuoviMancanti) localStorage.removeItem(DOGANA_KEYS[k]); });
 }
 document.getElementById('btn-esporta-dati').addEventListener('click', () => {
   const dataStr = JSON.stringify(Object.assign({}, stato, { dogana: leggiDogana() }), null, 2);
@@ -1094,6 +1094,7 @@ fileImporta.addEventListener('change', (e) => {
           ['auto', 'furgoneExtra'].forEach(g => { qui[g] = Object.assign({}, fi[g] || {}, qui[g] || {}); Object.keys(fi[g] || {}).forEach(k => { if (fi[g][k]) qui[g][k] = true; }); });
           localStorage.setItem(DOGANA_KEYS.sel, JSON.stringify(qui));
           if (!localStorage.getItem(DOGANA_KEYS.cap) && importato.dogana.cap) localStorage.setItem(DOGANA_KEYS.cap, importato.dogana.cap);
+          if (!localStorage.getItem(DOGANA_KEYS.doc) && importato.dogana.doc) localStorage.setItem(DOGANA_KEYS.doc, importato.dogana.doc);
         } catch (e) {}
       }
       delete stato.dogana;
@@ -1144,7 +1145,7 @@ fileSostituisci.addEventListener('change', (e) => {
     const b = localStorage.getItem(BACKUP_SOST_KEY);
     if (!b) return;
     localStorage.setItem(STORAGE_KEY, b);
-    try { const d = JSON.parse(localStorage.getItem(BACKUP_SOST_KEY + '-dogana') || 'null'); if (d) scriviDogana(d); } catch (e) {}
+    try { const d = JSON.parse(localStorage.getItem(BACKUP_SOST_KEY + '-dogana') || 'null'); if (d) scriviDogana(d, true); } catch (e) {}
     location.reload();
   } }), 300);
 })();

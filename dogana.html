@@ -59,6 +59,19 @@ table.tut tr.og td { background: #f7fafc; color: #4a5568; font-size: 0.75rem; }
 .barra div { height: 100%; }
 .esito { font-size: 0.9rem; font-weight: 700; margin-top: 8px; }
 .esito.ok { color: #2f855a; } .esito.ko { color: #c53030; }
+.tab { font-size: 0.85rem; padding: 10px 4px; }
+.dv { padding: 8px; margin-top: 6px; background: #f7fafc; border-radius: 8px; font-size: 0.88rem; }
+.dv.ok { background: #f0fff4; }
+.dv .r1 { display: flex; align-items: center; gap: 8px; }
+.dv .r1 input { width: 22px; height: 22px; flex: none; }
+.dv .r1 .t { flex: 1; }
+.dv.ok .r1 .t { color: #2f855a; }
+.dv .r1 button { border: none; background: none; font-size: 1rem; cursor: pointer; padding: 2px 4px; }
+.dv .r2 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0 0 30px; font-size: 0.8rem; color: #4a5568; }
+.dv .r2 label { display: flex; align-items: center; gap: 4px; }
+.dv .r2 input[type=text] { flex: 1; min-width: 120px; padding: 5px 6px; border: 1px solid #cbd5e0; border-radius: 6px; font-size: 0.8rem; }
+.dadd { display: flex; gap: 6px; margin-top: 8px; }
+.dadd input { flex: 1; padding: 7px; border: 1px solid #cbd5e0; border-radius: 6px; font-size: 0.85rem; }
 .fil .btn.on { background: #2b6cb0; color: #fff; }
 @media print {
   @page { size: A4 portrait; margin: 12mm; }
@@ -81,14 +94,16 @@ table.tut tr.og td { background: #f7fafc; color: #4a5568; font-size: 0.75rem; }
     <button class="tab on" id="tab-furgone" onclick="vai('furgone')">🚚 Furgone</button>
     <button class="tab" id="tab-auto" onclick="vai('auto')">🚗 Auto</button>
     <button class="tab" id="tab-tutte" onclick="vai('tutte')">📋 Tutte</button>
+    <button class="tab" id="tab-doc" onclick="vai('doc')">📑 Documenti</button>
   </div>
   <div class="card no-print" id="capienza" style="display:none"></div>
   <div class="card no-print" id="controlli"></div>
-  <div class="card no-print">
+  <div id="documenti" class="no-print" style="display:none"></div>
+  <div class="card no-print" id="card-valore">
     <div class="toggle"><button class="sw" id="sw-valore" onclick="toggleValore()" aria-label="Includi valore"></button><span>Includi valore (CHF)</span></div>
   </div>
   <div class="doc" id="doc"></div>
-  <div class="no-print" style="margin:12px 0 30px;"><button class="btn pri" onclick="window.print()">🖨️ Stampa / salva come PDF</button></div>
+  <div class="no-print" id="stampa" style="margin:12px 0 30px;"><button class="btn pri" onclick="window.print()">🖨️ Stampa / salva come PDF</button></div>
 </main>
 <script>
 const STORAGE_KEY = 'oggetti-in-scatola-v1';   // stessi dati dell'app principale (sola lettura)
@@ -148,7 +163,7 @@ function chiaviLista(t) {
   const extra = Object.keys(SPECIALI).filter(k => sel.auto[k] && (stato.scatole[k] || []).length);
   return [...base, ...extra];
 }
-function vai(t) { tab = t; ['furgone', 'auto', 'tutte'].forEach(x => document.getElementById('tab-' + x).classList.toggle('on', t === x)); disegna(); }
+function vai(t) { tab = t; ['furgone', 'auto', 'tutte', 'doc'].forEach(x => document.getElementById('tab-' + x).classList.toggle('on', t === x)); disegna(); }
 let filtro = 'tutte', mostraOgg = false;
 function setFiltro(f) { filtro = f; disegna(); }
 function toggleOgg() { mostraOgg = !mostraOgg; disegna(); }
@@ -215,6 +230,52 @@ function disegnaTutte() {
     <div class="riepilogo">${ks.length} voci · 🚚 furgone ${nF}${totF ? ' (' + kgTxt(totF) + ')' : ''} · 🚗 auto ${nA}${totA ? ' (' + kgTxt(totA) + ')' : ''} · ❓ da destinare ${nD}${totD ? ' (' + kgTxt(totD) + ')' : ''}${nBoth ? ' · ⚠️ ' + nBoth + ' in entrambe' : ''}</div>
     <table class="tut"><thead><tr><th>N.</th><th>Nome</th><th>Peso</th><th>Misure</th><th>Ogg.</th><th>Dove</th><th>🚚</th><th>🚗</th><th>❓</th></tr></thead><tbody>${righe || '<tr><td colspan="9" class="vuoto">Nessuna scatola per questo filtro.</td></tr>'}</tbody></table>`;
 }
+// ── DOCUMENTI PER LA DOGANA (checklist; solo schermo, niente stampa) ─────────
+const DOC_KEY = 'dogana-documenti-v1';
+const DOC_GRUPPI = { auto: '🚗 Auto – passaggio con te alla guida', furgone: '🚚 Furgone – da consegnare al traslocatore' };
+const DOC_INIZIALI = {
+  auto: ['Documento d\'identità', 'Dichiarazione di partenza (Comune di Bellinzona)', 'Certificato di domicilio storico (12 mesi di residenza)',
+    'Prova della residenza in Italia', 'Dichiarazione di disponibilità dell\'immobile (mamma)', 'Modulo F-01 A compilato e firmato',
+    'Elenco masserizie auto con valore totale', 'Carta grigia 2022', 'Carta grigia 2026 timbrata a Camorino + apostille', 'Contratto di leasing (di scorta)'],
+  furgone: ['Elenco masserizie furgone con valore totale', 'Peso e volume comunicati al traslocatore', 'Documento d\'identità (copia)',
+    'Dichiarazione di partenza (copia)', 'Prova della residenza in Italia (copia)', 'Modulo F-01 A per il furgone: chiedere al traslocatore se serve']
+};
+let docs = null;
+function caricaDocs() {
+  try { docs = JSON.parse(localStorage.getItem(DOC_KEY) || 'null'); } catch (e) { docs = null; }
+  if (!docs || typeof docs !== 'object') {
+    docs = {};
+    Object.keys(DOC_INIZIALI).forEach(g => { docs[g] = DOC_INIZIALI[g].map(t => ({ t, ok: false, o: false, c: false, n: '' })); });
+    salvaDocs();
+  }
+  Object.keys(DOC_GRUPPI).forEach(g => { if (!Array.isArray(docs[g])) docs[g] = []; });
+}
+function salvaDocs() { try { localStorage.setItem(DOC_KEY, JSON.stringify(docs)); } catch (e) {} }
+function docSet(g, i, f, v) { docs[g][i][f] = v; salvaDocs(); disegnaDocumenti(); }
+function docNota(g, i, v) { docs[g][i].n = v; salvaDocs(); }
+function docEdit(g, i) { const t = prompt('Modifica documento:', docs[g][i].t); if (t === null || !t.trim()) return; docs[g][i].t = t.trim(); salvaDocs(); disegnaDocumenti(); }
+function docDel(g, i) { if (!confirm(`Togliere "${docs[g][i].t}" dalla lista?`)) return; docs[g].splice(i, 1); salvaDocs(); disegnaDocumenti(); }
+function docAdd(g) { const el = document.getElementById('dadd-' + g); const t = el.value.trim(); if (!t) return; docs[g].push({ t, ok: false, o: false, c: false, n: '' }); salvaDocs(); disegnaDocumenti(); }
+function disegnaDocumenti() {
+  caricaDocs();
+  const el = document.getElementById('documenti');
+  el.innerHTML = Object.keys(DOC_GRUPPI).map(g => {
+    const l = docs[g], fatti = l.filter(d => d.ok).length, perc = l.length ? fatti / l.length * 100 : 0;
+    return `<div class="card"><h2>${DOC_GRUPPI[g]}</h2>
+      <div class="esito ${l.length && fatti === l.length ? 'ok' : ''}">${fatti} di ${l.length} pronti${l.length && fatti === l.length ? ' ✅' : ''}</div>
+      <div class="barra"><div style="width:${perc.toFixed(0)}%;background:#38a169"></div></div>
+      ${l.map((d, i) => `<div class="dv ${d.ok ? 'ok' : ''}">
+        <div class="r1"><input type="checkbox" ${d.ok ? 'checked' : ''} onchange="docSet('${g}', ${i}, 'ok', this.checked)" aria-label="Pronto" /><span class="t">${esc(d.t)}</span>
+          <button onclick="docEdit('${g}', ${i})" aria-label="Modifica">✏️</button><button onclick="docDel('${g}', ${i})" aria-label="Togli">🗑️</button></div>
+        <div class="r2"><label><input type="checkbox" ${d.o ? 'checked' : ''} onchange="docSet('${g}', ${i}, 'o', this.checked)" /> Originale</label>
+          <label><input type="checkbox" ${d.c ? 'checked' : ''} onchange="docSet('${g}', ${i}, 'c', this.checked)" /> Copia</label>
+          <input type="text" value="${esc(d.n)}" placeholder="nota" onchange="docNota('${g}', ${i}, this.value)" /></div>
+      </div>`).join('') || '<div class="nota">Nessun documento.</div>'}
+      <div class="dadd"><input type="text" id="dadd-${g}" placeholder="Aggiungi documento…" onkeydown="if(event.key==='Enter')docAdd('${g}')" /><button class="btn pri" style="margin:0" onclick="docAdd('${g}')">➕</button></div>
+    </div>`;
+  }).join('') + '<div class="nota" style="margin:0 4px 20px">Spunta la casella quando il documento è pronto; Originale/Copia ti ricordano cosa mettere in borsa. Questa scheda non si stampa.</div>';
+}
+
 function setCap(k, v) {
   if (k === 'box') cap.box = !!v;
   else { const t = String(v).replace(',', '.').trim(); cap[k] = t === '' ? '' : (isNaN(parseFloat(t)) ? '' : parseFloat(t)); }
@@ -253,6 +314,10 @@ function disegnaCapienza(kg, litri, senzaMis, senzaPeso) {
 }
 function disegna() {
   leggi2();
+  const isDoc = tab === 'doc';
+  ['capienza', 'controlli', 'card-valore', 'doc', 'stampa'].forEach(id => { const e = document.getElementById(id); if (e && id !== 'capienza') e.style.display = isDoc ? 'none' : ''; });
+  document.getElementById('documenti').style.display = isDoc ? '' : 'none';
+  if (isDoc) { document.getElementById('capienza').style.display = 'none'; disegnaDocumenti(); return; }
   controlli();
   if (tab !== 'auto') disegnaCapienza(0, 0, 0, 0);
   if (tab === 'tutte') { document.getElementById('sw-valore').classList.toggle('on', valore); disegnaTutte(); return; }
