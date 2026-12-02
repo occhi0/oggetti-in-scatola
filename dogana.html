@@ -59,6 +59,8 @@ table.tut tr.sg td { background: none; color: #4a5568; font-weight: 700; font-si
 table.tut td.ord { width: 26px; text-align: center; }
 table.tut td.ord span { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 2px; box-sizing: border-box; border: 1.5px solid #38a169; border-radius: 10px; color: #276749; font-weight: 400; font-size: 0.68rem; }
 table.tut td.n { font-size: 0.92rem; }
+table.tut th.ordh { cursor: pointer; text-decoration: underline dotted; }
+@media print { table.tut th.ordh { text-decoration: none; } }
 .tut-riep { line-height: 1.6; }
 .tut-riep .rf { color: #276749; font-weight: 700; } .tut-riep .ra { color: #2b6cb0; font-weight: 700; } .tut-riep .rd { color: #c05621; font-weight: 700; }
 .tut-riep .sub { margin-left: 22px; font-size: 0.8rem; color: #4a5568; }
@@ -204,7 +206,8 @@ function controlli() {
       <div class="fil">${f('tutte', 'Tutte')}${f('furgone', '🚚 Furgone')}${f('auto', '🚗 Auto')}${f('da', '❓ Da destinare')}</div>
       <div class="fil" style="align-items:center">Ordina per <select onchange="setOrd('ord', this.value)" style="padding:6px;border:1px solid #cbd5e0;border-radius:8px;font-size:0.85rem">
         ${[['carico', 'Ordine di carico (pesanti prima)'], ['peso', 'Peso (dal più pesante)'], ['volume', 'Volume (dal più grande)'], ['numero', 'Numero scatola']].map(([v, t]) => `<option value="${v}" ${ordTut.ord === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-      ${ordTut.ord === 'carico' ? `<div class="fil" style="align-items:center">Carica prima: <button class="btn ${ordTut.primo === 'casa' ? 'on' : ''}" onclick="setOrd('primo', 'casa')">🏠 Casa</button><button class="btn ${ordTut.primo === 'box' ? 'on' : ''}" onclick="setOrd('primo', 'box')">📦 Box storage</button></div>` : ''}
+      <div class="fil"><button class="btn pri" onclick="setOrd('ord', '${ordTut.ord === 'carico' ? 'numero' : 'carico'}')">⇅ Ordine: ${ordTut.ord === 'carico' ? '① Carico' : (ordTut.ord === 'numero' ? 'Scatola' : (ordTut.ord === 'peso' ? 'Peso' : 'Volume'))} — tocca per ${ordTut.ord === 'carico' ? 'Scatola' : 'Carico'}</button></div>
+      ${true ? `<div class="fil" style="align-items:center">Carica prima: <button class="btn ${ordTut.primo === 'casa' ? 'on' : ''}" onclick="setOrd('primo', 'casa')">🏠 Casa</button><button class="btn ${ordTut.primo === 'box' ? 'on' : ''}" onclick="setOrd('primo', 'box')">📦 Box storage</button></div>` : ''}
       <div class="toggle" style="margin-top:8px;"><button class="sw ${mostraOgg ? 'on' : ''}" onclick="toggleOgg()" aria-label="Mostra oggetti"></button><span>Mostra anche gli oggetti</span></div>`;
     return;
   }
@@ -258,7 +261,7 @@ function disegnaTutte() {
   const posOrd = ordTut.primo === 'box' ? ['b', 'c', 'v'] : ['c', 'b', 'v'];
   const POS = { c: '🏠 Da casa', b: '📦 Dal box storage', v: '🧺 Varie (oggetti sciolti)' };
   const nCar = {};
-  if (ordTut.ord === 'carico') { let i = 0; posOrd.filter(p => p !== 'v').forEach(p => ks.filter(k => grp(k) === 'f' && pos(k) === p).sort(cmp).forEach(k => { nCar[k] = ++i; })); }
+  { let i = 0; posOrd.filter(p => p !== 'v').forEach(p => ks.filter(k => grp(k) === 'f' && pos(k) === p).sort(CMP.carico).forEach(k => { nCar[k] = ++i; })); }
   const tot = l => ({ n: l.length, kg: l.reduce((a, k) => a + peso(k), 0), v: l.reduce((a, k) => a + lt(k), 0) });
   const tTxt = t => `${t.n} ${t.n === 1 ? 'voce' : 'voci'}${t.kg ? ' · ' + kgTxt(t.kg) : ''}${t.v ? ' · ' + volTxt(t.v) : ''}`;
   const riga = k => {
@@ -294,7 +297,7 @@ function disegnaTutte() {
       ${(() => { const np = ks.filter(k => perDi(k).length).length; return np ? `<div style="color:#c53030;font-weight:700">⚠️ ${np} ${np === 1 ? 'scatola' : 'scatole'} con oggetti pericolosi</div>` : ''; })()}
       ${nBoth ? `<div style="color:#c53030;font-weight:700">⚠️ ${nBoth} ${nBoth === 1 ? 'voce è' : 'voci sono'} sia nel furgone sia in auto</div>` : ''}
     </div>
-    <table class="tut"><thead><tr><th>${ordTut.ord === 'carico' ? 'Carico' : ''}</th><th>Scatola</th><th>Nome</th><th>Peso</th><th>Misure</th><th>Ogg.</th><th>Dove</th><th>🚚</th><th>🚗</th><th>❓</th></tr></thead><tbody>${righe || '<tr><td colspan="10" class="vuoto">Nessuna scatola per questo filtro.</td></tr>'}</tbody></table>`;
+    <table class="tut"><thead><tr><th class="ordh" onclick="setOrd('ord', 'carico')">Carico${ordTut.ord === 'carico' ? ' ▼' : ''}</th><th class="ordh" onclick="setOrd('ord', 'numero')">Scatola${ordTut.ord === 'numero' ? ' ▼' : ''}</th><th>Nome</th><th>Peso</th><th>Misure</th><th>Ogg.</th><th>Dove</th><th>🚚</th><th>🚗</th><th>❓</th></tr></thead><tbody>${righe || '<tr><td colspan="10" class="vuoto">Nessuna scatola per questo filtro.</td></tr>'}</tbody></table>`;
 }
 // ── DOCUMENTI PER LA DOGANA (checklist; solo schermo, niente stampa) ─────────
 const DOC_KEY = 'dogana-documenti-v1';
