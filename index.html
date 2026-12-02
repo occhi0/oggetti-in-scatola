@@ -233,22 +233,6 @@ main { padding: 16px; max-width: 600px; margin: 0 auto; }
 #piano-furgone .fg-tot { margin-top: 8px; padding: 8px; background: #fff; border-radius: 8px; font-weight: 700; color: #2d3748; }
 #piano-furgone .fg-avv { margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: #fff5f5; color: #c53030; font-weight: 700; }
 #piano-furgone .fg-ok { margin-top: 6px; color: #276749; }
-#piano-furgone .fg-riep { margin: 6px 0 4px; padding: 8px 10px; background: #fff; border-radius: 10px; line-height: 1.5; }
-#piano-furgone .fg-riep .r { font-weight: 700; }
-#piano-furgone .fg-riep .r.f { color: #276749; } #piano-furgone .fg-riep .r.a { color: #2b6cb0; } #piano-furgone .fg-riep .r.d { color: #c05621; }
-#piano-furgone .fg-riep .sub { color: #4a5568; font-size: 0.8rem; margin-left: 22px; }
-#piano-furgone .fg-gt { margin-top: 14px; padding: 7px 10px; border-radius: 8px; font-weight: 800; color: #fff; }
-#piano-furgone .fg-gt.f { background: #38a169; } #piano-furgone .fg-gt.a { background: #3182ce; } #piano-furgone .fg-gt.d { background: #dd6b20; }
-#piano-furgone .fg-st { margin: 8px 0 2px 4px; font-weight: 700; color: #4a5568; font-size: 0.82rem; }
-#piano-furgone .fg-row.f { background: #f0fff4; border-left: 4px solid #38a169; }
-#piano-furgone .fg-row.a { background: #ebf8ff; border-left: 4px solid #3182ce; }
-#piano-furgone .fg-row.d { background: #fffaf0; border-left: 4px solid #dd6b20; }
-#piano-furgone .fg-num { flex: none; min-width: 26px; height: 26px; border-radius: 13px; background: #38a169; color: #fff; font-weight: 800; font-size: 0.8rem; display: flex; align-items: center; justify-content: center; }
-#piano-furgone .fg-bad { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 6px; font-size: 0.72rem; font-weight: 700; background: #bee3f8; color: #2c5282; }
-#piano-furgone .fg-bad.w { background: #fed7d7; color: #9b2c2c; }
-#piano-furgone .fg-ctl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
-#piano-furgone .fg-ctl select { padding: 6px; border: 1px solid #fbd38d; border-radius: 8px; font-size: 0.85rem; }
-#piano-furgone .fg-btn.on { background: #dd6b20; color: #fff; }
 #piano-storage { background: #ebf8ff; border-radius: 12px; padding: 8px 14px; margin-bottom: 12px; font-size: 0.85rem; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
 #piano-storage summary { cursor: pointer; font-weight: 700; color: #2c5282; padding: 4px 0; }
 #piano-storage .ps-sez { font-weight: 700; font-size: 0.78rem; text-transform: uppercase; letter-spacing: .4px; color: #2c5282; margin: 10px 0 4px; }
@@ -2566,10 +2550,6 @@ function fgChiavi() {
 function fgGruppo(dep, v) { fgChiavi().filter(k => isDepositata(k) === dep).forEach(k => { if (v) stato.furgone.keys[k] = true; else delete stato.furgone.keys[k]; }); salvaDati(); renderFurgone(); }
 function fgToggle(k, v) { if (v) stato.furgone.keys[k] = true; else delete stato.furgone.keys[k]; salvaDati(); renderFurgone(); }
 function fgTutte(v) { fgChiavi().forEach(k => { if (v) stato.furgone.keys[k] = true; else delete stato.furgone.keys[k]; }); salvaDati(); renderFurgone(); }
-window.addEventListener('storage', e => { if (e.key === 'dogana-selezione-v1') renderFurgone(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) renderFurgone(); });
-function fgOrdina(v) { stato.furgone.ordina = v; salvaDati(); renderFurgone(); }
-function fgPrimo(v) { stato.furgone.primo = v; salvaDati(); renderFurgone(); }
 function fgCap(campo, val) { stato.furgone[campo] = val; salvaDati(); renderFurgone(true); }
 function fgStampa() {
   const sel = fgChiavi().filter(inFurgone);
@@ -2594,60 +2574,19 @@ function renderFurgone(mantieniFocus) {
   else if (portata && sel.length) avv += `<div class="fg-ok">✅ Peso entro la portata (restano ${escH(fmtKg(portata - kg))})</div>`;
   if (volCap && lt > volCap) avv += `<div class="fg-avv">⚠️ Volume oltre il cassone: ${escH(fmtLitri(lt))} su ${escH(fmtLitri(volCap))}</div>`;
   else if (volCap && sel.length) avv += `<div class="fg-ok">✅ Volume entro il cassone (restano ${escH(fmtLitri(volCap - lt))}, somma dei volumi: non conta gli spazi vuoti)</div>`;
-  // ── organizzazione come un report: destinazione (furgone → auto → da destinare) → posizione (casa/box) → ordinamento ──
-  let selAuto = {};
-  try { selAuto = (JSON.parse(localStorage.getItem('dogana-selezione-v1') || 'null') || {}).auto || {}; } catch (e) {}
-  const inAuto = k => !!selAuto[k];
-  const dest = k => inFurgone(k) ? 'f' : (inAuto(k) ? 'a' : 'd');
-  const ord = stato.furgone.ordina || 'carico', primo = stato.furgone.primo || 'casa';
-  const kgOf = k => pesoKg(stato.meta[k]), ltOf = k => volumeLitri(stato.meta[k]);
-  const CMP = {
-    carico: (a, b) => kgOf(b) - kgOf(a) || ltOf(b) - ltOf(a) || Number(a) - Number(b),
-    peso: (a, b) => kgOf(b) - kgOf(a) || Number(a) - Number(b),
-    volume: (a, b) => ltOf(b) - ltOf(a) || Number(a) - Number(b),
-    numero: (a, b) => Number(a) - Number(b)
-  };
-  const cmp = CMP[ord] || CMP.carico;
-  const posOrd = primo === 'box' ? [true, false] : [false, true];   // true = già nel box storage
-  const nCarico = {};
-  if (ord === 'carico') { let i = 0; posOrd.forEach(dep => chiavi.filter(k => dest(k) === 'f' && isDepositata(k) === dep).sort(cmp).forEach(k => { nCarico[k] = ++i; })); }
-  const tot = ks => ({ n: ks.length, kg: ks.reduce((a, k) => a + kgOf(k), 0), lt: ks.reduce((a, k) => a + ltOf(k), 0) });
-  const txtTot = t => `${t.n} ${t.n === 1 ? 'scatola' : 'scatole'}${t.kg ? ' · ' + fmtKg(t.kg) : ''}${t.lt ? ' · ' + fmtLitri(t.lt) : ''}`;
-  const POS = dep => dep ? '📦 Dal box storage' : '🏠 Da casa';
   const riga = k => {
-    const m = stato.meta[k] || {}, d = dest(k);
+    const m = stato.meta[k] || {};
     const info = [fmtDim(m), pesoKg(m) ? fmtKg(pesoKg(m)) : '⚠️ senza peso'].filter(Boolean).join(' · ');
-    const bad = d === 'f' && inAuto(k) ? '<span class="fg-bad w">⚠️ anche in lista auto</span>' : (d === 'a' ? '<span class="fg-bad">🚗 in auto</span>' : '');
-    return `<label class="fg-row ${d}">${nCarico[k] ? `<span class="fg-num">${nCarico[k]}</span>` : ''}<input type="checkbox" ${inFurgone(k) ? 'checked' : ''} onchange="fgToggle('${k}', this.checked)" aria-label="Nel furgone" /><span class="fg-n">${escH(labelScatola(k))}${bad}<small>${escH(info)}</small></span></label>`;
+    return `<label class="fg-row"><input type="checkbox" ${inFurgone(k) ? 'checked' : ''} onchange="fgToggle('${k}', this.checked)" /><span class="fg-n">${escH(labelScatola(k))}<small>${escH(info)}</small></span></label>`;
   };
-  const GRUPPI = [['f', '🚚 Furgone'], ['a', '🚗 Auto'], ['d', '❓ Da destinare']];
-  const righe = GRUPPI.map(([g, tit]) => {
-    const ks = chiavi.filter(k => dest(k) === g);
-    if (!ks.length) return '';
-    const sub = (g === 'f' ? posOrd : [false, true]).map(dep => {
-      const x = ks.filter(k => isDepositata(k) === dep).sort(cmp);
-      return x.length ? `<div class="fg-st">${POS(dep)} (${escH(txtTot(tot(x)))})</div>${x.map(riga).join('')}` : '';
-    }).join('');
-    return `<div class="fg-gt ${g}">${tit} — ${escH(txtTot(tot(ks)))}</div>${sub}`;
-  }).join('');
-  const kF = chiavi.filter(k => dest(k) === 'f'), kA = chiavi.filter(k => dest(k) === 'a'), kD = chiavi.filter(k => dest(k) === 'd');
-  const parteF = dep => { const t = tot(kF.filter(k => isDepositata(k) === dep)); return t.n ? `${POS(dep).toLowerCase().replace('dal box storage', 'dal box')} ${t.n} · ${fmtKg(t.kg)}` : ''; };
-  const riep = `<div class="fg-riep">
-      <div class="r f">🚚 Furgone: ${escH(txtTot(tot(kF)))}</div>
-      ${kF.length ? `<div class="sub">${escH([parteF(false), parteF(true)].filter(Boolean).join(' · '))}</div>` : ''}
-      <div class="r a">🚗 Auto: ${escH(txtTot(tot(kA)))} <small style="font-weight:400;color:#718096">(si sceglie in Liste dogana)</small></div>
-      <div class="r d">❓ Da destinare: ${escH(txtTot(tot(kD)))}</div>
-    </div>
-    <div class="fg-ctl">Ordina per <select onchange="fgOrdina(this.value)">
-      ${[['carico', 'Ordine di carico (pesanti prima)'], ['peso', 'Peso (dal più pesante)'], ['volume', 'Volume (dal più grande)'], ['numero', 'Numero scatola']].map(([v, t]) => `<option value="${v}" ${ord === v ? 'selected' : ''}>${t}</option>`).join('')}
-    </select></div>
-    ${ord === 'carico' ? `<div class="fg-ctl">Carica prima: <button class="fg-btn ${primo === 'casa' ? 'on' : ''}" onclick="fgPrimo('casa')">🏠 Casa</button><button class="fg-btn ${primo === 'box' ? 'on' : ''}" onclick="fgPrimo('box')">📦 Box storage</button></div>` : ''}
-    <div class="fg-ctl" style="font-size:0.8rem">🏠 Casa: <button class="fg-btn" onclick="fgGruppo(false, true)">tutte nel furgone</button><button class="fg-btn" onclick="fgGruppo(false, false)">nessuna</button> 📦 Box: <button class="fg-btn" onclick="fgGruppo(true, true)">tutte</button><button class="fg-btn" onclick="fgGruppo(true, false)">nessuna</button></div>`;
+  const aCasa = chiavi.filter(k => !isDepositata(k)), nelBox = chiavi.filter(k => isDepositata(k));
+  const parz = ks => { const x = ks.filter(inFurgone); return x.length + ' su ' + ks.length + ' · ' + fmtKg(x.reduce((a, k) => a + pesoKg(stato.meta[k]), 0)); };
+  const sez = (tit, ks, dep) => ks.length ? `<div style="font-weight:700;margin-top:10px;color:#7b341e;">${tit} (${escH(parz(ks))})</div><div><button class="fg-btn" onclick="fgGruppo(${dep}, true)">Tutte</button><button class="fg-btn" onclick="fgGruppo(${dep}, false)">Nessuna</button></div>${ks.map(riga).join('')}` : '';
+  const righe = sez('🏠 A casa', aCasa, false) + sez('📦 Già nel box storage', nelBox, true);
   const aperto = el.open;
   el.innerHTML = `<summary>🚚 Furgone (${sel.length} su ${chiavi.length} · ${escH(fmtKg(kg))})</summary>
     <div style="margin-top:6px;">
-      ${riep}
-      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px;">Portata utile <input type="number" inputmode="decimal" min="0" value="${escH(String(stato.furgone.portata || ''))}" placeholder="kg" onchange="fgCap('portata', this.value)" /> kg · Cassone <input type="number" inputmode="decimal" min="0" step="0.1" value="${escH(String(stato.furgone.volume || ''))}" placeholder="m³" onchange="fgCap('volume', this.value)" /> m³ <small style="color:#718096">(facoltativi: servono solo per gli avvisi)</small></div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">Portata utile <input type="number" inputmode="decimal" min="0" value="${escH(String(stato.furgone.portata || ''))}" placeholder="kg" onchange="fgCap('portata', this.value)" /> kg · Cassone <input type="number" inputmode="decimal" min="0" step="0.1" value="${escH(String(stato.furgone.volume || ''))}" placeholder="m³" onchange="fgCap('volume', this.value)" /> m³ <small style="color:#718096">(facoltativi: servono solo per gli avvisi)</small></div>
       <div><button class="fg-btn" onclick="fgTutte(true)">Seleziona tutte</button><button class="fg-btn" onclick="fgTutte(false)">Deseleziona</button><button class="fg-btn" onclick="fgStampa()">🖨️ Stampa elenco furgone</button><a class="fg-btn" href="dogana.html" style="display:inline-block;text-decoration:none;">📋 Liste dogana</a></div>
       ${righe}
       <div class="fg-tot">🚚 Nel furgone: ${sel.length} ${sel.length === 1 ? 'scatola' : 'scatole'} · ${escH(fmtKg(kg))}${lt ? ' · ' + escH(fmtLitri(lt)) : ''}${senza ? ' <small style="font-weight:400;color:#c05621">(' + senza + ' senza peso o misure)</small>' : ''}</div>
