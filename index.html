@@ -2019,7 +2019,10 @@ function renderPericolosi() {
   if (!lista.length) { el.style.display = 'none'; return; }
   const aperto = el.open;
   el.style.display = 'block';
-  el.innerHTML = `<summary>⚠️ Oggetti pericolosi (${lista.length}) — non vanno nel box</summary>` + lista.map(x => {
+  // scatole coinvolte: un'annidata conta come la sua scatola madre (è lì dentro fisicamente)
+  const esterna = k => { let c = String(k), g = 0; while (stato.annidate && stato.annidate[c] && g++ < 20) c = String(stato.annidate[c]); return c; };
+  const nScat = new Set(lista.map(x => esterna(x.k))).size;
+  el.innerHTML = `<summary>⚠️ ${nScat} ${nScat === 1 ? 'scatola' : 'scatole'} con oggetti pericolosi (${lista.length} ${lista.length === 1 ? 'oggetto' : 'oggetti'}) — ${nScat === 1 ? 'non va' : 'non vanno'} nel box</summary>` + lista.map(x => {
     const nelBox = stato.storage && stato.storage.box[x.k] && stato.storage.box[x.k].in;
     return `<div class="prow"><div class="pn">${PERICOLI[x.o.pericolo].ico} ${escH(x.o.nome)}<small>${escH(labelScatola(x.k))} · ${PERICOLI[x.o.pericolo].n}${nelBox ? ' · <b style="color:#c53030">⛔ scatola scelta per il box</b>' : ''}</small></div><button class="pbtn" onclick="vaiAOggetto('${x.k}', ${x.idx})">Vai</button></div>`;
   }).join('');
