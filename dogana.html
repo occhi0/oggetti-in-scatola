@@ -51,11 +51,11 @@ table.tut th { background: #e2e8f0; border: none; padding: 4px 5px; font-size: 0
 table.tut td.c { text-align: center; font-size: 1.05rem; width: 34px; }
 table.tut td.n { font-weight: 800; text-align: center; width: 34px; }
 table.tut tr.da td { background: #fffaf0; }
-table.tut tr.f td { background: #f0fff4; }
-table.tut tr.a td { background: #ebf8ff; }
-table.tut tr.gr td { color: #fff; font-weight: 800; font-size: 0.85rem; padding: 6px 8px; }
-table.tut tr.gr.f td { background: #38a169; } table.tut tr.gr.a td { background: #3182ce; } table.tut tr.gr.da td { background: #dd6b20; }
-table.tut tr.sg td { background: #fff; color: #4a5568; font-weight: 700; font-size: 0.78rem; padding-top: 8px; }
+/* scheda Tutte: niente sfondi colorati (né a schermo né in stampa); i gruppi si riconoscono da titolo colorato + linea */
+table.tut tr.f td, table.tut tr.a td, table.tut tr.da td { background: none; }
+table.tut tr.gr td { background: none; font-weight: 800; font-size: 0.9rem; padding: 12px 4px 4px; border-bottom: 2px solid currentColor; }
+table.tut tr.gr.f td { color: #276749; } table.tut tr.gr.a td { color: #2b6cb0; } table.tut tr.gr.da td { color: #c05621; }
+table.tut tr.sg td { background: none; color: #4a5568; font-weight: 700; font-size: 0.78rem; padding-top: 8px; }
 table.tut td.ord { width: 26px; text-align: center; }
 table.tut td.ord span { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 2px; box-sizing: border-box; border: 1.5px solid #38a169; border-radius: 10px; color: #276749; font-weight: 400; font-size: 0.68rem; }
 table.tut td.n { font-size: 0.92rem; }
