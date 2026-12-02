@@ -51,6 +51,22 @@ table.tut th { background: #e2e8f0; border: none; padding: 4px 5px; font-size: 0
 table.tut td.c { text-align: center; font-size: 1.05rem; width: 34px; }
 table.tut td.n { font-weight: 800; text-align: center; width: 34px; }
 table.tut tr.da td { background: #fffaf0; }
+table.tut tr.f td { background: #f0fff4; }
+table.tut tr.a td { background: #ebf8ff; }
+table.tut tr.gr td { color: #fff; font-weight: 800; font-size: 0.85rem; padding: 6px 8px; }
+table.tut tr.gr.f td { background: #38a169; } table.tut tr.gr.a td { background: #3182ce; } table.tut tr.gr.da td { background: #dd6b20; }
+table.tut tr.sg td { background: #fff; color: #4a5568; font-weight: 700; font-size: 0.78rem; padding-top: 8px; }
+table.tut td.ord { width: 26px; text-align: center; }
+table.tut td.ord span { display: inline-block; min-width: 20px; padding: 1px 4px; border-radius: 10px; background: #38a169; color: #fff; font-weight: 800; font-size: 0.75rem; }
+.tut-riep { line-height: 1.6; }
+.tut-riep .rf { color: #276749; font-weight: 700; } .tut-riep .ra { color: #2b6cb0; font-weight: 700; } .tut-riep .rd { color: #c05621; font-weight: 700; }
+.tut-riep .sub { margin-left: 22px; font-size: 0.8rem; color: #4a5568; }
+@media print {
+  table.tut tr.f td, table.tut tr.a td, table.tut tr.da td, table.tut tr.sg td { background: none !important; }
+  table.tut tr.gr td { background: none !important; color: #000 !important; font-size: 10.5pt; padding-top: 4mm; }
+  table.tut td.ord span { background: none !important; color: #000 !important; padding: 0; }
+  .tut-riep .rf, .tut-riep .ra, .tut-riep .rd { color: #000 !important; }
+}
 table.tut tr.og td { background: #f7fafc; color: #4a5568; font-size: 0.75rem; }
 .capi { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; margin-top: 6px; }
 .capi span { flex: 1; }
@@ -165,6 +181,10 @@ function chiaviLista(t) {
 }
 function vai(t) { tab = t; ['furgone', 'auto', 'tutte', 'doc'].forEach(x => document.getElementById('tab-' + x).classList.toggle('on', t === x)); disegna(); }
 let filtro = 'tutte', mostraOgg = false;
+const ORD_KEY = 'dogana-tutte-ordine-v1';
+let ordTut = { ord: 'carico', primo: 'casa' };
+try { Object.assign(ordTut, JSON.parse(localStorage.getItem(ORD_KEY) || '{}')); } catch (e) {}
+function setOrd(k, v) { ordTut[k] = v; try { localStorage.setItem(ORD_KEY, JSON.stringify(ordTut)); } catch (e) {} disegna(); }
 function setFiltro(f) { filtro = f; disegna(); }
 function toggleOgg() { mostraOgg = !mostraOgg; disegna(); }
 function toggleValore() { valore = !valore; try { localStorage.setItem(VAL_KEY, valore ? 'si' : 'no'); } catch (e) {} disegna(); }
@@ -177,6 +197,9 @@ function controlli() {
     const f = (id, t) => `<button class="btn ${filtro === id ? 'on' : ''}" onclick="setFiltro('${id}')">${t}</button>`;
     el.innerHTML = `<h2>📋 Tutte le scatole</h2><div class="nota">Mostra ogni scatola con la spunta del furgone e dell'auto. Quelle senza spunta sono ancora da destinare.</div>
       <div class="fil">${f('tutte', 'Tutte')}${f('furgone', '🚚 Furgone')}${f('auto', '🚗 Auto')}${f('da', '❓ Da destinare')}</div>
+      <div class="fil" style="align-items:center">Ordina per <select onchange="setOrd('ord', this.value)" style="padding:6px;border:1px solid #cbd5e0;border-radius:8px;font-size:0.85rem">
+        ${[['carico', 'Ordine di carico (pesanti prima)'], ['peso', 'Peso (dal più pesante)'], ['volume', 'Volume (dal più grande)'], ['numero', 'Numero scatola']].map(([v, t]) => `<option value="${v}" ${ordTut.ord === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      ${ordTut.ord === 'carico' ? `<div class="fil" style="align-items:center">Carica prima: <button class="btn ${ordTut.primo === 'casa' ? 'on' : ''}" onclick="setOrd('primo', 'casa')">🏠 Casa</button><button class="btn ${ordTut.primo === 'box' ? 'on' : ''}" onclick="setOrd('primo', 'box')">📦 Box storage</button></div>` : ''}
       <div class="toggle" style="margin-top:8px;"><button class="sw ${mostraOgg ? 'on' : ''}" onclick="toggleOgg()" aria-label="Mostra oggetti"></button><span>Mostra anche gli oggetti</span></div>`;
     return;
   }
@@ -214,21 +237,55 @@ function disegnaTutte() {
   const vis = ks.filter(k => { const d = destinazione(k); return filtro === 'tutte' || (filtro === 'furgone' && d.f) || (filtro === 'auto' && d.a) || (filtro === 'da' && d.da); });
   const dove = k => isSpeciale(k) ? '—' : (isDep(k) ? 'Box storage' : 'Casa');
   const ck = v => v ? '☑' : '☐';
-  const righe = vis.map(k => {
-    const m = stato.meta[k] || {}, d = destinazione(k);
+  // ── organizzazione: destinazione (furgone → auto → da destinare) → posizione (casa/box/varie) → ordinamento ──
+  const lt = k => isSpeciale(k) ? 0 : volL(stato.meta[k] || {});
+  const CMP = {
+    carico: (a, b) => peso(b) - peso(a) || lt(b) - lt(a) || Number(a) - Number(b),
+    peso: (a, b) => peso(b) - peso(a) || Number(a) - Number(b),
+    volume: (a, b) => lt(b) - lt(a) || Number(a) - Number(b),
+    numero: (a, b) => Number(a) - Number(b)
+  };
+  const cmp = CMP[ordTut.ord] || CMP.carico;
+  const grp = k => { const d = destinazione(k); return d.f ? 'f' : (d.a ? 'a' : 'da'); };
+  const pos = k => isSpeciale(k) ? 'v' : (isDep(k) ? 'b' : 'c');
+  const posOrd = ordTut.primo === 'box' ? ['b', 'c', 'v'] : ['c', 'b', 'v'];
+  const POS = { c: '🏠 Da casa', b: '📦 Dal box storage', v: '🧺 Varie (oggetti sciolti)' };
+  const nCar = {};
+  if (ordTut.ord === 'carico') { let i = 0; posOrd.filter(p => p !== 'v').forEach(p => ks.filter(k => grp(k) === 'f' && pos(k) === p).sort(cmp).forEach(k => { nCar[k] = ++i; })); }
+  const tot = l => ({ n: l.length, kg: l.reduce((a, k) => a + peso(k), 0), v: l.reduce((a, k) => a + lt(k), 0) });
+  const tTxt = t => `${t.n} ${t.n === 1 ? 'voce' : 'voci'}${t.kg ? ' · ' + kgTxt(t.kg) : ''}${t.v ? ' · ' + volTxt(t.v) : ''}`;
+  const riga = k => {
+    const m = stato.meta[k] || {}, d = destinazione(k), g = grp(k);
     const dim = (num0(m.lung) && num0(m.prof) && num0(m.alt)) ? m.lung + '×' + m.prof + '×' + m.alt : '—';
     const w = peso(k);
     const nome = SPECIALI[k] || (k === 'bozza' ? '📝 Bozza / Da valutare' : nomeScatola(k));
-    let r = `<tr class="${d.da ? 'da' : ''}"><td class="n">${esc(isSpeciale(k) ? '' : codice(k))}</td><td>${esc(nome)}${figlie(k).length ? ' <span class="nota">(contiene ' + figlie(k).join(' e ') + ')</span>' : ''}${d.f && d.a ? ' <b style="color:#c53030">⚠️ in entrambe</b>' : ''}</td><td class="v">${w ? kgTxt(w) : '—'}</td><td>${dim}</td><td class="c">${(stato.scatole[k] || []).length}</td><td>${dove(k)}</td><td class="c">${ck(d.f)}</td><td class="c">${ck(d.a)}</td><td class="c">${d.da ? '❓' : ''}</td></tr>`;
+    let r = `<tr class="${g}"><td class="ord">${nCar[k] ? '<span>' + nCar[k] + '</span>' : ''}</td><td class="n">${esc(isSpeciale(k) ? '' : codice(k))}</td><td>${esc(nome)}${figlie(k).length ? ' <span class="nota">(contiene ' + figlie(k).join(' e ') + ')</span>' : ''}${d.f && d.a ? ' <b style="color:#c53030">⚠️ in entrambe</b>' : ''}</td><td class="v">${w ? kgTxt(w) : '—'}</td><td>${dim}</td><td class="c">${(stato.scatole[k] || []).length}</td><td>${dove(k)}</td><td class="c">${ck(d.f)}</td><td class="c">${ck(d.a)}</td><td class="c">${d.da ? '❓' : ''}</td></tr>`;
     if (mostraOgg) {
       const og = [...(stato.scatole[k] || []), ...figlie(k).flatMap(f => stato.scatole[f] || [])];
-      if (og.length) r += `<tr class="og"><td></td><td colspan="8">${og.map(o => esc(o.nome)).join(' · ')}</td></tr>`;
+      if (og.length) r += `<tr class="og"><td></td><td></td><td colspan="8">${og.map(o => esc(o.nome)).join(' · ')}</td></tr>`;
     }
     return r;
+  };
+  const GR = [['f', '🚚 Furgone'], ['a', '🚗 Auto'], ['da', '❓ Da destinare']];
+  const righe = GR.map(([g, tit]) => {
+    const l = vis.filter(k => grp(k) === g);
+    if (!l.length) return '';
+    const sub = (g === 'f' ? posOrd : ['c', 'b', 'v']).map(p => {
+      const x = l.filter(k => pos(k) === p).sort(cmp);
+      return x.length ? `<tr class="sg"><td colspan="10">${POS[p]} (${esc(tTxt(tot(x)))})</td></tr>` + x.map(riga).join('') : '';
+    }).join('');
+    return `<tr class="gr ${g}"><td colspan="10">${tit} — ${esc(tTxt(tot(l)))}</td></tr>` + sub;
   }).join('');
+  const kF = ks.filter(k => grp(k) === 'f'), kA = ks.filter(k => grp(k) === 'a'), kD = ks.filter(k => grp(k) === 'da');
+  const parteF = p => { const t = tot(kF.filter(k => pos(k) === p)); return t.n ? `${POS[p].toLowerCase()} ${t.n}${t.kg ? ' · ' + kgTxt(t.kg) : ''}` : ''; };
   doc.innerHTML = `<h1>Elenco completo delle scatole</h1><div class="sub">${new Date().toLocaleDateString('it-IT')}</div>
-    <div class="riepilogo">${ks.length} voci · 🚚 furgone ${nF}${totF ? ' (' + kgTxt(totF) + ')' : ''} · 🚗 auto ${nA}${totA ? ' (' + kgTxt(totA) + ')' : ''} · ❓ da destinare ${nD}${totD ? ' (' + kgTxt(totD) + ')' : ''}${nBoth ? ' · ⚠️ ' + nBoth + ' in entrambe' : ''}</div>
-    <table class="tut"><thead><tr><th>N.</th><th>Nome</th><th>Peso</th><th>Misure</th><th>Ogg.</th><th>Dove</th><th>🚚</th><th>🚗</th><th>❓</th></tr></thead><tbody>${righe || '<tr><td colspan="9" class="vuoto">Nessuna scatola per questo filtro.</td></tr>'}</tbody></table>`;
+    <div class="riepilogo tut-riep">
+      <div class="rf">🚚 Furgone: ${esc(tTxt(tot(kF)))}</div>${kF.length ? `<div class="sub">${esc(posOrd.map(parteF).filter(Boolean).join(' · '))}</div>` : ''}
+      <div class="ra">🚗 Auto: ${esc(tTxt(tot(kA)))}</div>
+      <div class="rd">❓ Da destinare: ${esc(tTxt(tot(kD)))}</div>
+      ${nBoth ? `<div style="color:#c53030;font-weight:700">⚠️ ${nBoth} ${nBoth === 1 ? 'voce è' : 'voci sono'} sia nel furgone sia in auto</div>` : ''}
+    </div>
+    <table class="tut"><thead><tr><th>${ordTut.ord === 'carico' ? 'Car.' : ''}</th><th>N.</th><th>Nome</th><th>Peso</th><th>Misure</th><th>Ogg.</th><th>Dove</th><th>🚚</th><th>🚗</th><th>❓</th></tr></thead><tbody>${righe || '<tr><td colspan="10" class="vuoto">Nessuna scatola per questo filtro.</td></tr>'}</tbody></table>`;
 }
 // ── DOCUMENTI PER LA DOGANA (checklist; solo schermo, niente stampa) ─────────
 const DOC_KEY = 'dogana-documenti-v1';
