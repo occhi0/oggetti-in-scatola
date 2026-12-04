@@ -85,6 +85,17 @@ table.tut tr.og td { background: #f7fafc; color: #4a5568; font-size: 0.75rem; }
 .vrow .btn { min-width: 36px; margin: 0; }
 .vrow .btn.on { background: #2b6cb0; color: #fff; }
 .riepilogo.vg .oltre { color: #c53030; }
+table.voci td, table.voci th { border: none; border-bottom: 1px solid #edf2f7; padding: 5px 4px; vertical-align: top; text-align: left; }
+table.voci th { border-bottom: 2px solid #000; font-size: 0.8rem; }
+table.voci .r { text-align: right; white-space: nowrap; }
+table.voci .vc { color: #555; font-size: 0.72rem; margin-top: 2px; }
+table.voci .altro { color: #c53030; font-size: 0.75rem; margin-top: 3px; }
+table.voci tr.vuota td { border-bottom: 1px solid #a0aec0; height: 1.4em; }
+table.voci tr.tot td { border-top: 2px solid #000; border-bottom: none; font-weight: 800; }
+.vrow .ck { display: flex; align-items: center; gap: 2px; font-size: 1.05rem; padding: 0 4px; }
+.vrow .ck input { width: 22px; height: 22px; }
+.vrow.fatto span { color: #276749; }
+.riepilogo.car { font-weight: 400; margin-top: 8px; }
 .capi input { width: 90px; padding: 6px; border: 1px solid #cbd5e0; border-radius: 6px; font-size: 0.9rem; text-align: right; }
 .barra { height: 8px; background: #e2e8f0; border-radius: 4px; overflow: hidden; margin: 3px 0 8px; }
 .barra div { height: 100%; }
@@ -184,6 +195,108 @@ function riempiV1() {
   if (cambia) return;
   sel.v = nuovo; vFil = '1'; salvaSel(); disegna();
 }
+const VOCI = [["Cerchioni con pneumatici estivi (VW Golf)", "pz", ["cerchioni"]], ["Tastiere e mouse", "pz", ["tastier", "mouse"]], ["Stampanti 3D e incisore laser", "pz", ["snapmaker a350", "bambulab"]], ["Accessori per stampa 3D e laser (modulo rotativo, essiccatore filamenti)", "pz", ["rotary", "creality"]], ["Bobine di filamento per stampa 3D", "pz", ["filamenti 3d"]], ["Plotter da taglio e stampante fotografica", "pz", ["cricut", "liene"]], ["Computer (PC)", "pz", ["pc n."]], ["Monitor", "pz", ["schermi"]], ["Tablet, tavoletta grafica ed e-reader", "pz", ["remarkable", "ipad", "kindle", "tavoletta grafica"]], ["Hard disk, NAS e lettori per hard disk", "pz", ["hard disk", "nas qnap"]], ["Fotocamere e obiettivi", "pz", ["sony alfa", "macchine fotografiche"]], ["Videocamere", "pz", ["videocamer"]], ["Drone e stabilizzatore", "pz", ["dji"]], ["Elettrostimolatori e materiale di consumo", "pz", ["compex", "globus", "elettrostimolatore"]], ["Apparecchi per la salute (pressione, aerosol, ginnastica respiratoria)", "pz", ["sfigmomanometro", "aerosol", "ginnastica polmone"]], ["Apparecchi per radionica", "pz", ["combo remedy", "mri", "rad. aspis", "strumento rad", "tavoletta tesla", "aether", "aetherone"]], ["Piccola elettronica (registratori, amplificatore, Chromecast, vecchi cellulari, cuffie, power bank, telefoni, scanner, ecc.)", "pz", ["registrator", "amplificatore", "chromcast", "cellulari vecchi", "cuffie", "power bank", "fritzfon", "raspberry progetto", "c-pen", "scanmarker", "scanner", "puntatore laser", "penna laser", "heskina", "linhoget", "proteus", "bellab", "calcolatric", "lampada uv", "periferiche usb", "ventole usb", "ventilatore usb", "repellente", "etichettatrice", "plastificatrice", "rilegatore"]], ["Piccoli elettrodomestici (stufetta, ventilatori)", "pz", ["stufetta", "ventilatore"]], ["Lampadine", "pz", ["lampadine"]], ["Cavi, alimentatori, prolunghe, spine e adattatori", "lotto", ["cavi", "alimentatori", "prolunghe", "riduttori", "spine", "presa accendisigari", "cd di installazione", "guaina"]], ["Componenti elettronici per hobby e attrezzi (Arduino, Raspberry, multimetro, saldatore)", "pz", ["arduino", "raspberry", "multimetro", "saldatore", "pompa acquario", "elettricista", "attrezzi per pc"]], ["Piccoli elettrodomestici da cucina (frullatori, tostapane, raclette, spremiagrumi elettrico)", "pz", ["frullatore", "tosta pane", "raclett", "spremiagrumi elettrico"]], ["Ferri da stiro e apparecchio a ozono", "pz", ["ferri da stiro", "ozono"]], ["Prodotti e accessori per la pulizia (aspirapolvere, mocio, panni)", "lotto", ["folletto", "mocho", "stracci", "copertura ferro"]], ["Articoli per la cura personale (depilazione)", "pz", ["depilazione"]], ["Pentole e cocotte (compresa pentola a pressione)", "pz", ["pentol", "cocotte", "tegamin"]], ["Padelle", "pz", ["padelle", "padella"]], ["Piatti", "pz", ["piatti"]], ["Ciotole", "pz", ["ciotole", "ciotola di"]], ["Taglieri", "pz", ["taglieri ", "tagliere"]], ["Posate (servizio completo)", "pz1", ["completo posate", "set posate"]], ["Contenitori per alimenti", "pz", ["contenitori alimentari"]], ["Borracce e thermos", "pz", ["borracce", "thermos"]], ["Utensili e piccoli articoli da cucina", "lotto", ["colino", "placca forno", "scola bicchieri", "sottobicchier", "contenitore frigo", "pressino", "vacum", "porta the", "vaporiera", "tovagliette", "coperchi", "galletto", "utensili", "imbuti", "portauova", "reggi toast", "spremiagrumi", "nespresso", "contenitore rifiuti", "cucchiai da portata", "paletta", "porta posate", "scola posate", "siberini", "taglia verdure", "termometro da cucina", "caraffa", "coltelli", "contenitori pasta", "contenitori plastica", "contenitore plastica", "filtri acqua", "pirottini", "trita verdure", "bicchieri", "essiccatore pasta", "mattarello", "pestello", "presine", "pressini", "saccapoche", "sacchetti carta", "scola verdure", "spessori per sfoglia"]], ["Libri", "pz", ["emozioni congelate", "tarocchi", "storie sociali", "ninfa", "radiestesia applicata", "rune", "salva te stesso", "merck"]], ["Documenti personali, appunti di studio e dispense", "lotto", ["document", "dispense", "appunti", "grafici", "mappe"]], ["Quaderni", "pz", ["quaderni"]], ["Raccoglitori per francobolli", "pz", ["francobolli"]], ["Materiale da disegno e pittura", "lotto", ["fogli da disegno", "cessetti", "compasso", "inchiostro", "polvere colorante", "acrilici", "matite colorate", "matite grafite", "pastelli", "calligrafia", "pennini", "tela con grafico"]], ["Cancelleria, carta e articoli da ufficio", "lotto", ["astuccio", "colla", "colle", "elastici", "etichette", "evidenziatore", "ferma fogli", "gomme", "graffette", "matite", "mine", "mollette", "penna", "penne", "pennarelli", "perforatrice", "post-it", "powerstrips", "puntine", "refill", "righelli", "nastro adesivo", "saldatrice fogli", "segna libro", "sfumini", "spillatrice", "stasera", "taglia angoli", "taglierina", "cutting mat", "tasche triangolari", "temperamatite", "cancelleria", "carta", "fogli", "risma", "dorsi", "timbri n", "cutter", "sacchetti regalo", "cariche etichettatrice", "calcolatrice n"]], ["Calzature", "paia", ["birkenstock", "ciabatte", "sandali", "scarpe skechers", "zoccoli di lavoro"]], ["Sacchi a pelo", "pz", ["sacco a pelo"]], ["Tappetini e accessori yoga", "pz", ["tappeto yoga", "cintura yoga", "mattonella yoga"]], ["Articoli sanitari e ortopedici (tutori, bende, cerotti, pannolini, ecc.)", "lotto", ["tutor", "scarpa piede", "bende", "cerotti", "lacci emostatico", "materiale sanitario", "reggi flebo", "pannolini", "maschere viso", "tape per kinesiologia"]], ["Farmaci e integratori per uso personale", "lotto", ["farmaci", "integratori"]], ["Accessori per gatto", "pz", ["batterie x distributore", "gatt", "erbagatta", "sabbia lettiera", "tappetino gomma"]], ["Attrezzatura per saponi artigianali (stampi, taglierina, timbri)", "pz", ["stampi sapone", "taglierina per sapone", "timbri lettere"]], ["Oli vegetali e materie prime per saponi (confezioni)", "conf", ["olio", "aloe", "glda", "glicerina", "sapone di marsiglia", "sodio"]], ["Resina epossidica e silicone per stampi (confezioni)", "conf", ["resina", "silicone"]], ["Vetreria da distillazione per hobby", "pz", ["distillatore", "soxhlet", "supporti soxlhet"]], ["Gel combustibile", "pz", ["gel combustibile"]], ["Essenze profumate (flaconi)", "pz", ["essenze profumo"]], ["Materiale per bricolage, bigiotteria e lavori a maglia", "lotto", ["fogli betulla", "plexiglas", "compensato", "scatole di legno", "scatole legno", "fili metallici", "tag nfc", "cera d", "borchiatrice", "punzonatrice", "martello", "set viti", "attack", "kit cucito", "ferri maglia", "gomitoli", "bigiotteria", "filo nero", "materiale per manufatti", "bottigliette", "porta bottigliette", "gufo", "forma per silicone", "case arduino"]], ["Attrezzi e materiali per lavori di casa (pittura, silicone, stucco, ferramenta)", "lotto", ["ferramenta", "pittura", "stucco", "spuma espansa", "ferma porte", "sposta mobili", "pennelli", "pistola per silicone", "silicone in tubo", "spatole per silicone"]], ["Candele, incenso e articoli per meditazione", "lotto", ["candel", "lumini", "incenso", "salvia", "cannelli di zolfo", "campana tibetana", "pendolo", "cristalli", "pietre naturali", "budda"]], ["Oggetti decorativi (anche natalizi)", "lotto", ["bomboniere", "babbo natale", "cuore di latta", "ghirlanda", "lucine", "maracas", "palloncini", "sacchetti di tulle"]], ["Giochi", "pz", ["giochi"]], ["Contenitori, cassette e piccoli scaffali portaoggetti", "pz", ["contenitori ikea", "variera", "cassett", "cassete", "scatola 21-22", "scatola porta attrezzi", "scatole ikea", "scaffale metallico", "scatola jysk", "scatola plastica", "organizzatori bambu", "contenitore porta oggetti", "scatole porta documenti", "cestino da appendere"]], ["Abbigliamento e accessori personali (occhiali, borsa, custodie, ecc.)", "lotto", ["occhiali da sole", "borsa", "parrucca", "cuscino collo", "custodie", "laccetti"]], ["Mobili smontati: BESTÅ (5 elementi)", "pz1", ["n.1 - 60x", "n.2 - 60x", "n.3 - 35x", "n.4 - 60x"]], ["Mobili smontati: scaffale IKEA (montanti, ripiani, pannelli)", "pz1", ["copertura posteriore", "montandi", "ripiani - 80", "zoccolo anteriore"]], ["Mobili: Kallax con inserti e ripiani in vetro", "pz1", ["kallax bianco", "inserto", "ripiani kallax"]], ["Piccoli mobili: paravento, sedie, tavolino, tavolo", "pz", ["paravento", "sedie", "tavolino", "tavolo fumetto"]]];
+const VOCI_OVR = {"cariche etichettatrice": "Cancelleria, carta e articoli da ufficio", "filo nero cerato": "Materiale per bricolage, bigiotteria e lavori a maglia", "dispense radionica": "Documenti personali, appunti di studio e dispense", "taglierina per sapone": "Attrezzatura per saponi artigianali (stampi, taglierina, timbri)", "tela con grafico": "Oggetti decorativi (anche natalizi)", "pistola per silicone": "Attrezzi e materiali per lavori di casa (pittura, silicone, stucco, ferramenta)", "silicone in tubo": "Attrezzi e materiali per lavori di casa (pittura, silicone, stucco, ferramenta)", "spatole per silicone": "Attrezzi e materiali per lavori di casa (pittura, silicone, stucco, ferramenta)", "lacci silicone": "Utensili e piccoli articoli da cucina", "fogli silicone": "Utensili e piccoli articoli da cucina", "pirottini": "Utensili e piccoli articoli da cucina", "fogli silicone per impasto": "Utensili e piccoli articoli da cucina", "spatole silicone per sapone": "Attrezzatura per saponi artigianali (stampi, taglierina, timbri)", "barattolini per bricolage": "Materiale per bricolage, bigiotteria e lavori a maglia", "accessorio nespresso": "Utensili e piccoli articoli da cucina", "spugne per registratori": "Attrezzi e materiali per lavori di casa (pittura, silicone, stucco, ferramenta)", "poggia posate": "Utensili e piccoli articoli da cucina", "reggi piatti": "Utensili e piccoli articoli da cucina", "sottopentola": "Utensili e piccoli articoli da cucina", "coperchi pentole": "Utensili e piccoli articoli da cucina", "spatole di silicone": "Utensili e piccoli articoli da cucina"};
+
+// ── ELENCO A VOCI (modulo per la dogana) ──
+const fmtVoci = () => sel.fmt === 'voci';
+function setFmt(v) { sel.fmt = v; salvaSel(); disegna(); }
+function toggleColliNum() { sel.colliNum = !sel.colliNum; salvaSel(); disegna(); }
+function classificaVoce(nome) {
+  const n = String(nome || '').toLowerCase();
+  for (const c in VOCI_OVR) if (n.includes(c)) { const i = VOCI.findIndex(v => v[0] === VOCI_OVR[c]); if (i >= 0) return i; }
+  for (let i = 0; i < VOCI.length; i++) if (VOCI[i][2].some(c => n.includes(c))) return i;
+  return -1;
+}
+function qtaVoce(nome) {
+  const n = String(nome || '').toLowerCase();
+  const m = n.match(/\bn\.\s*(\d+)/) || n.match(/\bx\s?(\d+)\b/) || n.match(/\b(\d+)\s*paia/) || n.match(/quaderni (\d+)/) || n.match(/(\d+)\s*pezzi/);
+  if (m) return parseInt(m[1], 10);
+  if (n.includes('avchd + fdr')) return 2;
+  if (n.includes('quarzo. 3')) return 3;
+  return 1;
+}
+const PERIC = { b: 'batterie', i: 'infiammabile', a: 'altro' };
+function etichCollo(k, est) { const c = k === 'auto' ? 'sciolti' : (k === 'fuori' ? 'fuori scatola' : codice(k)); return k === est ? c : `${k} (nella ${codice(est)})`; }
+function raccogliVoci(ks) {
+  const agg = {}, altro = { q: 0, v: 0, nomi: [], per: new Set(), colli: [] }, vuoti = [];
+  const add = (a, o, lab) => { a.q += qtaVoce(o.nome); a.v += (o.valore != null && !isNaN(o.valore)) ? Number(o.valore) : 0; a.nomi.push(o.nome); if (o.pericolo) a.per.add(PERIC[o.pericolo] || 'altro'); if (!a.colli.includes(lab)) a.colli.push(lab); };
+  ks.forEach(k => {
+    const giro = (x) => {
+      (stato.scatole[x] || []).forEach(o => {
+        const i = classificaVoce(o.nome), lab = etichCollo(x, k);
+        if (i < 0) add(altro, o, lab); else add(agg[i] = agg[i] || { q: 0, v: 0, nomi: [], per: new Set(), colli: [] }, o, lab);
+      });
+      figlie(x).forEach(giro);
+    };
+    giro(k);
+    if (!SPECIALI[k] && Number(k) > BASE_CONT && !(stato.scatole[k] || []).length) vuoti.push(k);
+  });
+  return { agg, altro, vuoti };
+}
+function nColli(ks) { return ks.reduce((n, k) => n + (SPECIALI[k] ? (stato.scatole[k] || []).length : 1), 0); }
+function disegnaVoci(ks, titolo, doc) {
+  const { agg, altro, vuoti } = raccogliVoci(ks);
+  const colli = !!sel.colliNum;
+  const rc = l => colli ? `<div class="vc">Colli: ${l.map(esc).join(', ')}</div>` : '';
+  let tv = 0, righe = '';
+  Object.keys(agg).map(Number).sort((a, b) => a - b).forEach(i => {
+    const [voce, u] = VOCI[i], a = agg[i];
+    let q;
+    if (voce.startsWith('Posate')) q = `${a.nomi.length} ${a.nomi.length === 1 ? 'servizio' : 'servizi'} (12 pers.)`;
+    else if (u === 'pz1') q = '1';
+    else q = u === 'lotto' ? 'lotto' : `${a.q} ${u === 'paia' ? 'paia' : (u === 'conf' ? 'conf.' : 'pz')}`;
+    tv += a.v;
+    righe += `<tr><td>${esc(voce)}${a.per.size ? ` <b>— ATTENZIONE: contiene ${[...a.per].sort().join(', ')}</b>` : ''}${rc(a.colli)}</td><td class="r">${q}</td><td class="r">${Math.round(a.v).toLocaleString('it-IT')}</td></tr>`;
+  });
+  if (altro.nomi.length) {
+    tv += altro.v;
+    righe += `<tr><td>Altri oggetti personali di uso domestico${altro.per.size ? ` <b>— ATTENZIONE: contiene ${[...altro.per].sort().join(', ')}</b>` : ''}${rc(altro.colli)}<div class="altro no-print">⚠️ Da controllare (non riconosciuti): ${altro.nomi.map(esc).join('; ')}</div></td><td class="r">lotto</td><td class="r">${Math.round(altro.v).toLocaleString('it-IT')}</td></tr>`;
+  }
+  vuoti.forEach(k => { righe += `<tr><td>Mobile: ${esc((stato.meta[k] || {}).nome || codice(k))} (vuoto)${rc([codice(k)])}</td><td class="r">1 pz</td><td class="r">da indicare</td></tr>`; });
+  righe += '<tr class="vuota"><td>&nbsp;</td><td></td><td></td></tr>'.repeat(4);
+  const kg = ks.reduce((t, k) => t + (SPECIALI[k] ? 0 : num0((stato.meta[k] || {}).peso)), 0);
+  const scat = ks.filter(k => !SPECIALI[k] && Number(k) < BASE_CONT), cont = ks.filter(k => !SPECIALI[k] && Number(k) > BASE_CONT);
+  const sciolti = ks.filter(k => SPECIALI[k]).reduce((n, k) => n + (stato.scatole[k] || []).length, 0);
+  let comp = `${scat.length} scatole numerate (${scat.join(', ')})`;
+  if (cont.length) comp += `; ${cont.length} mobili/ingombranti (${cont.map(codice).join(', ')})`;
+  if (sciolti) comp += `; ${sciolti} oggetti non imballati`;
+  const nidi = scat.filter(k => figlie(k).length).map(k => `${figlie(k).join(', ')} dentro la ${k}`);
+  if (nidi.length) comp += '. Scatole contenute in altre: ' + nidi.join('; ') + ' (contate una volta sola)';
+  doc.innerHTML = `<h1>${titolo}</h1><div class="sub">Antonietta Occhiochiuso — trasferimento di residenza da Bellinzona (CH) a San Nicandro Garganico (FG) · ${new Date().toLocaleDateString('it-IT')}</div>
+    <div class="riepilogo">${nColli(ks)} colli · ${kgTxt(kg)} · valore totale CHF ${Math.round(tv).toLocaleString('it-IT')}${vuoti.length ? ' + ' + vuoti.length + ' da indicare' : ''}</div>
+    <div class="nota" style="color:#333">Colli: ${esc(comp)}.</div>
+    <table class="voci"><tr><th>Voce</th><th class="r">Quantità</th><th class="r">Valore CHF</th></tr>${righe}
+    <tr class="tot"><td>TOTALE VALORE</td><td></td><td class="r">${Math.round(tv).toLocaleString('it-IT')}</td></tr></table>
+    <p class="nota" style="color:#333;margin-top:10px">Tutti i beni sono di uso personale, usati e posseduti da oltre sei mesi. I valori sono stime del valore attuale dell'usato. «Lotto» = insieme di piccoli oggetti della stessa natura.</p>
+    <p style="margin-top:28px">Luogo e data: ______________________ &nbsp;&nbsp; Firma: ______________________</p>`;
+}
+// ── MODALITÀ CARICO (spunte caricato / scaricato) ──
+let modoCarico = false;
+function toggleCarico() { modoCarico = !modoCarico; disegna(); }
+function setCar(k, f, v) { if (!sel.car) sel.car = {}; const c = sel.car[k] = sel.car[k] || {}; if (v) c[f] = 1; else delete c[f]; if (!c.c && !c.s) delete sel.car[k]; salvaSel(); disegna(); }
+function azzeraCar(ks) { if (!confirm('Togliere le spunte di caricato e scaricato per i colli mostrati?')) return; ks.forEach(k => { if (sel.car) delete sel.car[k]; }); salvaSel(); disegna(); }
+function controlliCarico(ks) {
+  let h = `<div class="sezione">Carico e scarico</div><div class="toggle"><button class="sw ${modoCarico ? 'on' : ''}" onclick="toggleCarico()" aria-label="Modalità carico"></button><span>Modalità carico (spunta i colli)</span></div>`;
+  if (!modoCarico) return h;
+  const c = k => (sel.car && sel.car[k]) || {}, lab = k => SPECIALI[k] ? SPECIALI[k] : codice(k);
+  const nc = ks.filter(k => c(k).c).length, ns = ks.filter(k => c(k).s).length;
+  const manca = f => ks.filter(k => !c(k)[f]).map(lab);
+  h += `<div class="riepilogo car">⬆️ Caricati <b>${nc} di ${ks.length}</b>${nc < ks.length ? ` — mancano: ${manca('c').map(esc).join(', ')}` : ' ✅'}<br>⬇️ Scaricati <b>${ns} di ${ks.length}</b>${ns < ks.length && nc ? ` — mancano: ${manca('s').map(esc).join(', ')}` : (ns === ks.length ? ' ✅' : '')}</div>`;
+  h += ks.map(k => {
+    const m = stato.meta[k] || {}, kg = SPECIALI[k] ? 0 : num0(m.peso), x = c(k);
+    const nome = SPECIALI[k] ? SPECIALI[k] : (Number(k) > BASE_CONT ? codice(k) + ' · ' : '') + nomeScatola(k);
+    return `<div class="vrow ${x.c && x.s ? 'fatto' : ''}"><span>${esc(nome)}<small>${kg ? kgTxt(kg) : '—'}${figlie(k).length ? ' · contiene ' + figlie(k).join(', ') : ''}</small></span>
+      <label class="ck"><input type="checkbox" ${x.c ? 'checked' : ''} onchange="setCar('${k}','c',this.checked)">⬆️</label><label class="ck"><input type="checkbox" ${x.s ? 'checked' : ''} onchange="setCar('${k}','s',this.checked)">⬇️</label></div>`;
+  }).join('');
+  h += `<div style="margin-top:8px"><button class="btn" onclick='azzeraCar(${JSON.stringify(ks)})'>Azzera spunte</button></div>`;
+  return h;
+}
+function controlliFormato() {
+  return `<div class="sezione">Formato dell'elenco</div><div class="fil"><button class="btn ${!fmtVoci() ? 'on' : ''}" onclick="setFmt('det')">Dettagliato</button><button class="btn ${fmtVoci() ? 'on' : ''}" onclick="setFmt('voci')">A voci (modulo)</button></div>` +
+    (fmtVoci() ? `<div class="toggle"><button class="sw ${sel.colliNum ? 'on' : ''}" onclick="toggleColliNum()" aria-label="Numeri colli"></button><span>Mostra i numeri dei colli sotto ogni voce</span></div>` : '');
+}
+const ksVisibili = () => { const fv = tab === 'furgone' && sel.dueViaggi && vFil !== 'tutti'; return chiaviLista(tab).filter(k => !fv || viaggioDi(k) === vFil); };
 function totViaggio(v) {
   let n = 0, kg = 0, vol = 0;
   chiaviLista('furgone').filter(k => viaggioDi(k) === v).forEach(k => { n++; if (!SPECIALI[k]) { kg += num0((stato.meta[k] || {}).peso); vol += volL(stato.meta[k] || {}); } });
@@ -248,7 +361,7 @@ function controlli() {
   if (tab === 'furgone') {
     const n = candidate().filter(k => stato.furgone.keys[k]).length;
     el.innerHTML = `<h2>🚚 Lista furgone</h2><div class="nota">Le scatole sono quelle scelte nel pannello <b>Furgone</b> dell'app principale (${n} scelte). Per cambiarle torna lì: questa lista si aggiorna da sola.</div>
-      <div class="sezione">Varie (aggiungi alla lista)</div>` + Object.keys(SPECIALI).map(k => `<label class="sel"><input type="checkbox" ${sel.furgoneExtra[k] ? 'checked' : ''} onchange="setSel('furgoneExtra','${k}',this.checked)" /><span>${esc(SPECIALI[k])}<small>${(stato.scatole[k] || []).length} oggetti</small></span></label>`).join('') + controlliViaggi();
+      <div class="sezione">Varie (aggiungi alla lista)</div>` + Object.keys(SPECIALI).map(k => `<label class="sel"><input type="checkbox" ${sel.furgoneExtra[k] ? 'checked' : ''} onchange="setSel('furgoneExtra','${k}',this.checked)" /><span>${esc(SPECIALI[k])}<small>${(stato.scatole[k] || []).length} oggetti</small></span></label>`).join('') + controlliViaggi() + controlliFormato() + controlliCarico(ksVisibili());
     return;
   }
   const inFurg = k => !!stato.furgone.keys[k];
@@ -258,7 +371,7 @@ function controlli() {
     `<div class="sezione">Scatole e contenitori</div>` + candidate().map(k => {
       const m = stato.meta[k] || {}, kg = num0(m.peso);
       return `<label class="sel"><input type="checkbox" ${sel.auto[k] ? 'checked' : ''} onchange="setSel('auto','${k}',this.checked)" /><span>${esc(nomeScatola(k))}<small>${kg ? kgTxt(kg) + ' · ' : ''}${(stato.scatole[k] || []).length} oggetti${isDep(k) ? ' · 📦 nel box' : ''}${inFurg(k) ? ' · 🚚 già nel furgone' : ''}</small></span></label>`;
-    }).join('');
+    }).join('') + controlliFormato() + controlliCarico(ksVisibili());
 }
 function controlliViaggi() {
   let h = `<div class="sezione">Due viaggi</div><div class="toggle"><button class="sw ${sel.dueViaggi ? 'on' : ''}" onclick="setDueViaggi(${!sel.dueViaggi})" aria-label="Dividi in due viaggi"></button><span>Dividi il furgone in due viaggi</span></div>`;
@@ -447,6 +560,10 @@ function disegna() {
   const doc = document.getElementById('doc');
   const titolo = tab === 'furgone' ? 'Elenco masserizie – Furgone' + (filtraV ? ' – Viaggio ' + vFil : '') : 'Elenco masserizie – Auto';
   if (!ks.length) { disegnaCapienza(0, 0, 0, 0); doc.innerHTML = `<h1>${titolo}</h1><div class="vuoto">Nessuna scatola scelta.</div>`; return; }
+  if (fmtVoci()) {
+    if (tab === 'auto') { let kg = 0, vol = 0, sm = 0, sp = 0; ks.filter(k => !SPECIALI[k]).forEach(k => { const m = stato.meta[k] || {}; kg += num0(m.peso); const v = volL(m); vol += v; if (!v) sm++; if (!num0(m.peso)) sp++; }); disegnaCapienza(kg, vol, sm, sp); }
+    disegnaVoci(ks, titolo, doc); return;
+  }
   let nOgg = 0, kgTot = 0, valTot = 0, volTot = 0, senzaMis = 0, senzaPeso = 0;
   const blocchi = ks.map(k => {
     const m = stato.meta[k] || {};
