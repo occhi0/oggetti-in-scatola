@@ -80,6 +80,11 @@ table.tut .per-bad { display: inline-block; margin-left: 4px; padding: 0 6px; bo
 table.tut tr.og td { background: #f7fafc; color: #4a5568; font-size: 0.75rem; }
 .capi { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; margin-top: 6px; }
 .capi span { flex: 1; }
+.vrow { display: flex; align-items: center; gap: 4px; padding: 5px 0; border-bottom: 1px solid #edf2f7; font-size: 0.85rem; }
+.vrow span { flex: 1; } .vrow small { display: block; color: #718096; font-size: 0.75rem; }
+.vrow .btn { min-width: 36px; margin: 0; }
+.vrow .btn.on { background: #2b6cb0; color: #fff; }
+.riepilogo.vg .oltre { color: #c53030; }
 .capi input { width: 90px; padding: 6px; border: 1px solid #cbd5e0; border-radius: 6px; font-size: 0.9rem; text-align: right; }
 .barra { height: 8px; background: #e2e8f0; border-radius: 4px; overflow: hidden; margin: 3px 0 8px; }
 .barra div { height: 100%; }
@@ -158,6 +163,32 @@ function leggi() {
   try { const c = JSON.parse(localStorage.getItem(CAP_KEY) || 'null'); if (c) cap = Object.assign(cap, c); } catch (e) {}
 }
 function salvaSel() { try { localStorage.setItem(SEL_KEY, JSON.stringify(sel)); } catch (e) {} }
+// ── DUE VIAGGI DEL FURGONE (scelte salvate in sel: dueViaggi, maxV1, v = {chiave: '1'|'2'}) ──
+let vFil = 'tutti';
+const viaggioDi = k => (sel.v && sel.v[k] === '2') ? '2' : '1';
+function setDueViaggi(on) { sel.dueViaggi = !!on; if (!sel.v) sel.v = {}; if (!on) vFil = 'tutti'; salvaSel(); disegna(); }
+function setMaxV1(v) { const n = parseFloat(String(v).replace(',', '.')); sel.maxV1 = (!isNaN(n) && n > 0) ? n : ''; salvaSel(); disegna(); }
+function setViaggio(k, v) { if (!sel.v) sel.v = {}; sel.v[k] = v; salvaSel(); disegna(); }
+function setVFil(v) { vFil = v; disegna(); }
+function riempiV1() {
+  const max = num0(sel.maxV1);
+  if (!max) { alert('Scrivi prima il peso massimo del 1° viaggio (kg).'); return; }
+  const ks = chiaviLista('furgone');
+  const nuovo = {};
+  let t = 0;
+  ks.filter(k => !SPECIALI[k] && num0((stato.meta[k] || {}).peso) > 0)
+    .sort((a, b) => num0(stato.meta[b].peso) - num0(stato.meta[a].peso) || volL(stato.meta[b]) - volL(stato.meta[a]))
+    .forEach(k => { const p = num0(stato.meta[k].peso); if (t + p <= max) { t += p; nuovo[k] = '1'; } else nuovo[k] = '2'; });
+  ks.forEach(k => { if (!nuovo[k]) nuovo[k] = '2'; });
+  const cambia = Object.keys(sel.v || {}).length && !confirm('Rifare la divisione? Le scelte fatte a mano per i viaggi verranno sostituite.');
+  if (cambia) return;
+  sel.v = nuovo; vFil = '1'; salvaSel(); disegna();
+}
+function totViaggio(v) {
+  let n = 0, kg = 0, vol = 0;
+  chiaviLista('furgone').filter(k => viaggioDi(k) === v).forEach(k => { n++; if (!SPECIALI[k]) { kg += num0((stato.meta[k] || {}).peso); vol += volL(stato.meta[k] || {}); } });
+  return { n, kg, vol };
+}
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const num0 = v => { const n = parseFloat(v); return (!isNaN(n) && n > 0) ? n : 0; };
 const kgTxt = v => v.toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' kg';
@@ -217,7 +248,7 @@ function controlli() {
   if (tab === 'furgone') {
     const n = candidate().filter(k => stato.furgone.keys[k]).length;
     el.innerHTML = `<h2>🚚 Lista furgone</h2><div class="nota">Le scatole sono quelle scelte nel pannello <b>Furgone</b> dell'app principale (${n} scelte). Per cambiarle torna lì: questa lista si aggiorna da sola.</div>
-      <div class="sezione">Varie (aggiungi alla lista)</div>` + Object.keys(SPECIALI).map(k => `<label class="sel"><input type="checkbox" ${sel.furgoneExtra[k] ? 'checked' : ''} onchange="setSel('furgoneExtra','${k}',this.checked)" /><span>${esc(SPECIALI[k])}<small>${(stato.scatole[k] || []).length} oggetti</small></span></label>`).join('');
+      <div class="sezione">Varie (aggiungi alla lista)</div>` + Object.keys(SPECIALI).map(k => `<label class="sel"><input type="checkbox" ${sel.furgoneExtra[k] ? 'checked' : ''} onchange="setSel('furgoneExtra','${k}',this.checked)" /><span>${esc(SPECIALI[k])}<small>${(stato.scatole[k] || []).length} oggetti</small></span></label>`).join('') + controlliViaggi();
     return;
   }
   const inFurg = k => !!stato.furgone.keys[k];
@@ -228,6 +259,23 @@ function controlli() {
       const m = stato.meta[k] || {}, kg = num0(m.peso);
       return `<label class="sel"><input type="checkbox" ${sel.auto[k] ? 'checked' : ''} onchange="setSel('auto','${k}',this.checked)" /><span>${esc(nomeScatola(k))}<small>${kg ? kgTxt(kg) + ' · ' : ''}${(stato.scatole[k] || []).length} oggetti${isDep(k) ? ' · 📦 nel box' : ''}${inFurg(k) ? ' · 🚚 già nel furgone' : ''}</small></span></label>`;
     }).join('');
+}
+function controlliViaggi() {
+  let h = `<div class="sezione">Due viaggi</div><div class="toggle"><button class="sw ${sel.dueViaggi ? 'on' : ''}" onclick="setDueViaggi(${!sel.dueViaggi})" aria-label="Dividi in due viaggi"></button><span>Dividi il furgone in due viaggi</span></div>`;
+  if (!sel.dueViaggi) return h;
+  const max = num0(sel.maxV1), t1 = totViaggio('1'), t2 = totViaggio('2');
+  const riga = (v, t) => `<div class="${v === '1' && max && t.kg > max ? 'oltre' : ''}">🚚 <b>Viaggio ${v}</b>: ${t.n} colli · ${kgTxt(t.kg)}${t.vol ? ' · ' + volTxt(t.vol) : ''}${v === '1' && max ? (t.kg > max ? ` — <b>oltre di ${kgTxt(t.kg - max)}</b>` : ` — restano ${kgTxt(max - t.kg)}`) : ''}</div>`;
+  h += `<div class="capi"><span>Peso massimo 1° viaggio (kg, solo merce)</span><input type="number" inputmode="decimal" min="0" value="${max || ''}" onchange="setMaxV1(this.value)" /></div>
+    <div style="margin-top:8px"><button class="btn pri" onclick="riempiV1()">⚖️ Riempi viaggio 1 (pesanti prima)</button></div>
+    <div class="riepilogo vg" style="margin-top:8px">${riga('1', t1)}${riga('2', t2)}</div>
+    <div class="fil">Mostra: ${[['tutti', 'Tutto'], ['1', 'Viaggio 1'], ['2', 'Viaggio 2']].map(([v, t]) => `<button class="btn ${vFil === v ? 'on' : ''}" onclick="setVFil('${v}')">${t}</button>`).join('')}</div>
+    <div class="nota">Tocca 1 o 2 accanto a ogni collo per spostarlo. La stampa mostra solo il viaggio scelto in «Mostra».</div>`;
+  h += chiaviLista('furgone').map(k => {
+    const m = stato.meta[k] || {}, kg = SPECIALI[k] ? 0 : num0(m.peso), v = viaggioDi(k);
+    const nome = SPECIALI[k] ? SPECIALI[k] : (Number(k) > BASE_CONT ? codice(k) + ' · ' : '') + nomeScatola(k);
+    return `<div class="vrow"><span>${esc(nome)}<small>${kg ? kgTxt(kg) : '—'}</small></span><button class="btn ${v === '1' ? 'on' : ''}" onclick="setViaggio('${k}','1')">1</button><button class="btn ${v === '2' ? 'on' : ''}" onclick="setViaggio('${k}','2')">2</button></div>`;
+  }).join('');
+  return h;
 }
 function righeOggetti(ks) {
   return (stato.scatole[ks] || []).map(o => `<tr><td class="q">•</td><td>${esc(o.nome)}${o.pericolo ? ' <span class="pe">⚠️ PERICOLO</span>' : ''}</td>${valore ? `<td class="v">${o.valore != null && !isNaN(o.valore) ? chf(Number(o.valore)) : '—'}</td>` : ''}</tr>`).join('');
@@ -394,9 +442,10 @@ function disegna() {
   if (tab !== 'auto') disegnaCapienza(0, 0, 0, 0);
   if (tab === 'tutte') { document.getElementById('sw-valore').classList.toggle('on', valore); disegnaTutte(); return; }
   const sw = document.getElementById('sw-valore'); sw.classList.toggle('on', valore);
-  const ks = chiaviLista(tab);
+  const filtraV = tab === 'furgone' && sel.dueViaggi && vFil !== 'tutti';
+  const ks = chiaviLista(tab).filter(k => !filtraV || viaggioDi(k) === vFil);
   const doc = document.getElementById('doc');
-  const titolo = tab === 'furgone' ? 'Elenco masserizie – Furgone' : 'Elenco masserizie – Auto';
+  const titolo = tab === 'furgone' ? 'Elenco masserizie – Furgone' + (filtraV ? ' – Viaggio ' + vFil : '') : 'Elenco masserizie – Auto';
   if (!ks.length) { disegnaCapienza(0, 0, 0, 0); doc.innerHTML = `<h1>${titolo}</h1><div class="vuoto">Nessuna scatola scelta.</div>`; return; }
   let nOgg = 0, kgTot = 0, valTot = 0, volTot = 0, senzaMis = 0, senzaPeso = 0;
   const blocchi = ks.map(k => {
