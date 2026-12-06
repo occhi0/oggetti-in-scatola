@@ -818,6 +818,7 @@ function calcolaDoppioni() {
     return `<div class="dgrp">«${dupEvidenzia(c.a, cond)}» ≈ «${dupEvidenzia(c.b, cond)}»${c.ogg.map(o => riga(o, true, cond)).join('')}<button class="dnon" onclick="ignoraDoppione('${c.pk.split('||')[0]}','${c.pk.split('||')[1]}')">non è un doppione</button></div>`;
   }).join('');
   el.innerHTML = `<summary>⚠️ Possibili doppioni (${n})</summary>` +
+    `<button class="dbtn" style="display:block;width:100%;margin:8px 0 4px;padding:9px 12px;background:#c6f6d5;color:#22543d;font-weight:700" onclick="ignoraTuttiDoppioni()">✓ Ho controllato tutti (${n})</button>` +
     (DUP.uguali.length ? `<div class="dsez">Stesso nome (${DUP.uguali.length})</div>${gUguali}` : '') +
     (DUP.simili.length ? `<details class="dsim" ${simAperto ? 'open' : ''}><summary>Nomi simili (${DUP.simili.length}) · si apre con un tocco</summary>${gSimili}</details>` : '');
   if (apertoPrima) el.open = true;
@@ -832,6 +833,15 @@ function vaiAOggetto(k, idx) {
   item.scrollIntoView({ behavior: 'smooth', block: 'center' });
   item.classList.remove('flash'); void item.offsetWidth; item.classList.add('flash');
   setTimeout(() => item.classList.remove('flash'), 2600);
+}
+function ignoraTuttiDoppioni() {
+  const n = DUP.uguali.length + DUP.simili.length;
+  if (!n) return;
+  if (!confirm(`Segnare come controllati tutti i ${n} possibili doppioni?\n\nNon verranno più segnalati. Ti avviserò solo per gli oggetti che aggiungerai o rinominerai da adesso.`)) return;
+  DUP.uguali.forEach(g => { stato.ignoraDup[dupPairKey(g.key, g.key)] = true; });
+  DUP.simili.forEach(c => { stato.ignoraDup[c.pk] = true; });
+  salvaDati(); aggiornaUI();
+  mostraToast(`👍 ${n} doppioni segnati come controllati`);
 }
 function ignoraDoppione(a, b) {
   stato.ignoraDup[dupPairKey(a, b)] = true;
