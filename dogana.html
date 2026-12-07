@@ -179,6 +179,7 @@ let vFil = 'tutti';
 const viaggioDi = k => (sel.v && sel.v[k] === '2') ? '2' : '1';
 function setDueViaggi(on) { sel.dueViaggi = !!on; if (!sel.v) sel.v = {}; if (!on) vFil = 'tutti'; salvaSel(); disegna(); }
 function setMaxV1(v) { const n = parseFloat(String(v).replace(',', '.')); sel.maxV1 = (!isNaN(n) && n > 0) ? n : ''; salvaSel(); disegna(); }
+function tuttiV1() { if (!confirm('Mettere tutti i colli nel viaggio 1?\nPoi tocchi 2 solo accanto ai colli del secondo viaggio.')) return; sel.v = {}; salvaSel(); disegna(); }
 function setViaggio(k, v) { if (!sel.v) sel.v = {}; sel.v[k] = v; salvaSel(); disegna(); }
 function setVFil(v) { vFil = v; disegna(); }
 function riempiV1() {
@@ -379,7 +380,7 @@ function controlliViaggi() {
   const max = num0(sel.maxV1), t1 = totViaggio('1'), t2 = totViaggio('2');
   const riga = (v, t) => `<div class="${v === '1' && max && t.kg > max ? 'oltre' : ''}">🚚 <b>Viaggio ${v}</b>: ${t.n} colli · ${kgTxt(t.kg)}${t.vol ? ' · ' + volTxt(t.vol) : ''}${v === '1' && max ? (t.kg > max ? ` — <b>oltre di ${kgTxt(t.kg - max)}</b>` : ` — restano ${kgTxt(max - t.kg)}`) : ''}</div>`;
   h += `<div class="capi"><span>Peso massimo 1° viaggio (kg, solo merce)</span><input type="number" inputmode="decimal" min="0" value="${max || ''}" onchange="setMaxV1(this.value)" /></div>
-    <div style="margin-top:8px"><button class="btn pri" onclick="riempiV1()">⚖️ Riempi viaggio 1 (pesanti prima)</button></div>
+    <div style="margin-top:8px"><button class="btn pri" onclick="riempiV1()">⚖️ Riempi viaggio 1 (pesanti prima)</button> <button class="btn" onclick="tuttiV1()">↺ Tutti nel viaggio 1</button></div>
     <div class="riepilogo vg" style="margin-top:8px">${riga('1', t1)}${riga('2', t2)}</div>
     <div class="fil">Mostra: ${[['tutti', 'Tutto'], ['1', 'Viaggio 1'], ['2', 'Viaggio 2']].map(([v, t]) => `<button class="btn ${vFil === v ? 'on' : ''}" onclick="setVFil('${v}')">${t}</button>`).join('')}</div>
     <div class="nota">Tocca 1 o 2 accanto a ogni collo per spostarlo. La stampa mostra solo il viaggio scelto in «Mostra».</div>`;
