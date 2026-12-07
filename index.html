@@ -627,6 +627,7 @@ footer {
     <details id="riepilogo-pericolosi"></details>
     <details id="piano-storage"></details>
     <details id="piano-furgone"></details>
+    <div id="box-partiti"></div>
     <div id="scatole-container">
       <div id="empty-state">
         <div class="emoji">🧳</div>
@@ -1096,6 +1097,7 @@ fileImporta.addEventListener('change', (e) => {
         Object.keys(is.box || {}).forEach(k => { if (!stato.storage.box[k]) stato.storage.box[k] = is.box[k]; });
         if (!stato.storage.fisse.length && Array.isArray(is.fisse)) stato.storage.fisse = is.fisse;
       }
+      if (importato.partite) { stato.partite = Object.assign({}, importato.partite, stato.partite || {}); }
       if (importato.ignoraDup) { stato.ignoraDup = Object.assign({}, importato.ignoraDup, stato.ignoraDup || {}); }
       if (importato.dogana && typeof importato.dogana === 'object') {
         try {
@@ -1182,6 +1184,31 @@ const CHIAVI_SPECIALI = ['bozza', 'fuori', 'auto'];
 function isChiaveSpeciale(k) { return CHIAVI_SPECIALI.includes(k); }
 function isAnnidata(k) { return !!(stato.annidate && stato.annidate[k]); }
 function figlieDi(k) { return Object.keys(stato.annidate || {}).filter(f => String(stato.annidate[f]) === String(k)).sort((a, b) => Number(a) - Number(b)); }
+function isPartita(k) { return !!(stato.partite && stato.partite[k]); }
+function viaggio1Partenza() {
+  let sel = {}; try { sel = JSON.parse(localStorage.getItem(DOGANA_KEYS.sel) || '{}') || {}; } catch (e) {}
+  const v = (sel.dueViaggi && sel.v) ? sel.v : {};
+  return Object.keys(stato.furgone && stato.furgone.keys || {}).filter(k => stato.furgone.keys[k] && stato.scatole[k] && !isAnnidata(k) && v[k] !== '2');
+}
+function segnaPartiti() {
+  const ks = viaggio1Partenza().filter(k => !isPartita(k));
+  if (!ks.length) { mostraToast('Nessun collo del 1° viaggio da segnare'); return; }
+  if (!confirm(`Segnare come partiti ${ks.length} colli del 1° viaggio del furgone?\n\nSpariranno dall'elenco delle scatole (li ritrovi in «Già partiti», dove puoi riportarli indietro). Negli elenchi della dogana restano.`)) return;
+  if (!stato.partite) stato.partite = {};
+  ks.forEach(k => { stato.partite[k] = true; });
+  salvaDati(); aggiornaUI(); mostraToast(`🚚 ${ks.length} colli segnati come partiti`);
+}
+function riportaPartita(k) { if (stato.partite) delete stato.partite[k]; salvaDati(); aggiornaUI(); mostraToast(`↩️ ${labelScatola(k)} di nuovo nell'elenco`); }
+function renderPartiti() {
+  const el = document.getElementById('box-partiti'); if (!el) return;
+  const part = Object.keys(stato.partite || {}).filter(k => stato.partite[k] && stato.scatole[k]).sort((a, b) => String(a).localeCompare(String(b), 'it', { numeric: true }));
+  const daSegnare = viaggio1Partenza().filter(k => !isPartita(k));
+  if (!part.length && !daSegnare.length) { el.innerHTML = ''; return; }
+  const kgTot = part.reduce((a, k) => a + (pesoKg(stato.meta[k]) || 0), 0);
+  const btn = daSegnare.length ? `<button onclick="segnaPartiti()" style="display:block;width:100%;margin:0 0 8px;padding:10px 12px;background:#2b6cb0;color:#fff;border:none;border-radius:10px;font-weight:700;font-size:0.85rem;cursor:pointer">🚚 Segna come partito il 1° viaggio (${daSegnare.length} colli)</button>` : '';
+  const lista = part.length ? `<details style="margin-bottom:12px;background:#f0fff4;border:1px solid #9ae6b4;border-radius:10px;padding:8px 10px"><summary style="font-weight:700;cursor:pointer;color:#22543d">✅ Già partiti (${part.length}) · ${fmtKg(kgTot)}</summary>${part.map(k => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid #c6f6d5;font-size:0.85rem"><span>${escH(labelScatola(k))}${pesoKg(stato.meta[k]) ? ' <span style="color:#718096">· ' + fmtKg(pesoKg(stato.meta[k])) + '</span>' : ''}</span><button onclick="riportaPartita('${k}')" style="background:#fff;border:1px solid #9ae6b4;border-radius:8px;padding:4px 8px;font-size:0.75rem;cursor:pointer">↩ Riporta</button></div>`).join('')}</details>` : '';
+  el.innerHTML = btn + lista;
+}
 function isDepositata(k) { return !!(stato.storage && stato.storage.box[k] && stato.storage.box[k].dep); }
 
 // ── STANZA EFFETTIVA (propria dell'oggetto, altrimenti default della scatola) ──
@@ -1195,7 +1222,7 @@ function stanzaEffettiva(oggetto, containerKey) {
 function opzioniDestinazione(correnteKey) {
   const chiavi = Object.keys(stato.scatole);
   const chiaviNumeriche = chiavi.filter(k => !isChiaveSpeciale(k)).map(Number).sort((a, b) => a - b);
-  const tutte = [...CHIAVI_SPECIALI, ...chiaviNumeriche].filter(k => String(k) === String(correnteKey) || (!isDepositata(k) && !isAnnidata(k)));
+  const tutte = [...CHIAVI_SPECIALI, ...chiaviNumeriche].filter(k => String(k) === String(correnteKey) || (!isDepositata(k) && !isAnnidata(k) && !isPartita(k)));
   return tutte.map(k => `<option value="${k}" ${String(k) === String(correnteKey) ? 'selected' : ''}>${labelScatola(k)}</option>`).join('');
 }
 
@@ -1962,7 +1989,7 @@ function aggiornaCategorieSuggerite() {
 // ── UI ─────────────────────────────────────────────────────────────────────────
 function aggiornaRiepilogoVolume() {
   const el = document.getElementById('riepilogo-volume');
-  const chiaviTutte = Object.keys(stato.scatole).filter(k => !isDepositata(k) && !isAnnidata(k));
+  const chiaviTutte = Object.keys(stato.scatole).filter(k => !isDepositata(k) && !isAnnidata(k) && !isPartita(k));
   const chiavi = chiaviTutte.filter(k => !isChiaveSpeciale(k));
   const vol = k => volumeLitri(stato.meta[k]);
   const peso = k => pesoKg(stato.meta[k]);
@@ -1986,7 +2013,7 @@ function aggiornaRiepilogoVolume() {
     const nSenza = selNum.filter(k => !(vol(k) > 0) || !(peso(k) > 0)).length;
     rigaSel = `<div style="margin-top:6px;padding-top:6px;border-top:1px solid #e2e8f0">✅ Selezionate (${selNum.length}): <b>${fmt(sv, sw)}</b>${nSenza ? ` <span style="color:#c05621">(dati mancanti su ${nSenza})</span>` : ''}</div>`;
   }
-  const dep = Object.keys(stato.scatole).filter(k => isDepositata(k) && !isAnnidata(k));
+  const dep = Object.keys(stato.scatole).filter(k => isDepositata(k) && !isAnnidata(k) && !isPartita(k));
   const [dv, dw] = [dep.reduce((a, k) => a + vol(k), 0), dep.reduce((a, k) => a + peso(k), 0)];
   const rigaDep = dep.length ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid #e2e8f0">📦 Già nel box storage (${dep.length}): <b>${fmt(dv, dw)}</b></div>` : '';
   const rigaTot = dep.length ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid #e2e8f0">📊 Totale complessivo (casa + box): <b>${fmt(tv + dv, tw + dw)}</b></div>` : '';
@@ -2364,6 +2391,7 @@ function aggiornaUIInterna() {
   renderPianoStorage();
   renderFurgone();
   renderPericolosi();
+  renderPartiti();
   aggiornaCategorieSuggerite();
   const numeroEl = document.getElementById('numero-scatola');
   if (isChiaveSpeciale(stato.scatolaAttiva) || isChiaveCont(stato.scatolaAttiva)) {
@@ -2376,7 +2404,7 @@ function aggiornaUIInterna() {
   const n = (stato.scatole[stato.scatolaAttiva] || []).length;
   document.getElementById('conteggio-scatola').textContent = n === 1 ? '1 oggetto' : `${n} oggetti`;
 
-  const chiavi = Object.keys(stato.scatole).filter(k => !isDepositata(k) && !isAnnidata(k));
+  const chiavi = Object.keys(stato.scatole).filter(k => !isDepositata(k) && !isAnnidata(k) && !isPartita(k));
   const chiaviNumeriche = chiavi.filter(k => !isChiaveSpeciale(k)).map(Number).sort((a, b) => {
     const aBloccata = stato.bloccate[a] ? 1 : 0;
     const bBloccata = stato.bloccate[b] ? 1 : 0;
