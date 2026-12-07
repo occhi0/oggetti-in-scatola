@@ -20,6 +20,10 @@ main { max-width: 760px; margin: 0 auto; padding: 12px; }
 .sel { display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin-top: 4px; background: #f7fafc; border-radius: 8px; font-size: 0.85rem; }
 .sel input { width: 20px; height: 20px; }
 .sel small { color: #718096; display: block; }
+.sel.barrata { opacity: 0.6; }
+.sel.barrata span { text-decoration: line-through; color: #718096; }
+.sel.barrata small { text-decoration: none; }
+details.furg-auto { margin-top: 10px; } details.furg-auto summary { font-weight: 700; color: #4a5568; cursor: pointer; padding: 6px 0; }
 .sezione { font-weight: 700; font-size: 0.78rem; text-transform: uppercase; letter-spacing: .4px; color: #2c5282; margin: 10px 0 2px; }
 .btn { padding: 9px 12px; border: 1px solid #2b6cb0; background: #fff; color: #2b6cb0; border-radius: 8px; font-weight: 700; font-size: 0.85rem; cursor: pointer; margin: 4px 4px 0 0; }
 .btn.pri { background: #2b6cb0; color: #fff; }
@@ -153,6 +157,7 @@ const SEL_KEY = 'dogana-selezione-v1';          // scelte di questa app
 const VAL_KEY = 'dogana-valore-v1';
 const BASE_CONT = 1000;
 const TIPI = { mobile: ['🗄️', 'Mobile'], cassapanca: ['🧰', 'Cassapanca'], cerchioni: ['🛞', 'Cerchioni'], altro: ['📦', 'Ingombrante'] };
+function specialiVisibili() { return Object.keys(SPECIALI).filter(k => !(k === 'fuori' && !(stato.scatole.fuori || []).length)); }
 const SPECIALI = { auto: '🚗 Diretti in auto', fuori: '📤 Fuori scatola' };
 
 let stato = { scatole: {}, meta: {}, storage: { box: {} }, furgone: { keys: {} }, annidate: {} };
@@ -344,7 +349,7 @@ function setFiltro(f) { filtro = f; disegna(); }
 function toggleOgg() { mostraOgg = !mostraOgg; disegna(); }
 function toggleValore() { valore = !valore; try { localStorage.setItem(VAL_KEY, valore ? 'si' : 'no'); } catch (e) {} disegna(); }
 function setSel(grp, k, v) { if (v) sel[grp][k] = true; else delete sel[grp][k]; salvaSel(); disegna(); }
-function tutte(v) { candidate().concat(Object.keys(SPECIALI)).forEach(k => { if (v) sel.auto[k] = true; else delete sel.auto[k]; }); salvaSel(); disegna(); }
+function tutte(v) { candidate().filter(k => !(v && stato.furgone.keys[k])).concat(specialiVisibili()).forEach(k => { if (v) sel.auto[k] = true; else delete sel.auto[k]; }); salvaSel(); disegna(); }
 
 function controlli() {
   const el = document.getElementById('controlli');
@@ -362,17 +367,24 @@ function controlli() {
   if (tab === 'furgone') {
     const n = candidate().filter(k => stato.furgone.keys[k]).length;
     el.innerHTML = `<h2>🚚 Lista furgone</h2><div class="nota">Le scatole sono quelle scelte nel pannello <b>Furgone</b> dell'app principale (${n} scelte). Per cambiarle torna lì: questa lista si aggiorna da sola.</div>
-      <div class="sezione">Varie (aggiungi alla lista)</div>` + Object.keys(SPECIALI).map(k => `<label class="sel"><input type="checkbox" ${sel.furgoneExtra[k] ? 'checked' : ''} onchange="setSel('furgoneExtra','${k}',this.checked)" /><span>${esc(SPECIALI[k])}<small>${(stato.scatole[k] || []).length} oggetti</small></span></label>`).join('') + controlliViaggi() + controlliFormato() + controlliCarico(ksVisibili());
+      <div class="sezione">Varie (aggiungi alla lista)</div>` + specialiVisibili().map(k => `<label class="sel"><input type="checkbox" ${sel.furgoneExtra[k] ? 'checked' : ''} onchange="setSel('furgoneExtra','${k}',this.checked)" /><span>${esc(SPECIALI[k])}<small>${(stato.scatole[k] || []).length} oggetti</small></span></label>`).join('') + controlliViaggi() + controlliFormato() + controlliCarico(ksVisibili());
     return;
   }
   const inFurg = k => !!stato.furgone.keys[k];
   el.innerHTML = `<h2>🚗 Lista auto</h2><div class="nota">Scegli tu cosa va in auto. Una scatola già scelta per il furgone è segnata con 🚚.</div>
     <div><button class="btn" onclick="tutte(true)">Seleziona tutte</button><button class="btn" onclick="tutte(false)">Deseleziona</button></div>
-    <div class="sezione">Varie</div>` + Object.keys(SPECIALI).map(k => `<label class="sel"><input type="checkbox" ${sel.auto[k] ? 'checked' : ''} onchange="setSel('auto','${k}',this.checked)" /><span>${esc(SPECIALI[k])}<small>${(stato.scatole[k] || []).length} oggetti</small></span></label>`).join('') +
-    `<div class="sezione">Scatole e contenitori</div>` + candidate().map(k => {
+    <div class="sezione">Varie</div>` + specialiVisibili().map(k => `<label class="sel"><input type="checkbox" ${sel.auto[k] ? 'checked' : ''} onchange="setSel('auto','${k}',this.checked)" /><span>${esc(SPECIALI[k])}<small>${(stato.scatole[k] || []).length} oggetti</small></span></label>`).join('') +
+    `<div class="sezione">Scatole e contenitori</div>` + candidate().filter(k => !inFurg(k) || sel.auto[k]).map(k => {
       const m = stato.meta[k] || {}, kg = num0(m.peso);
-      return `<label class="sel"><input type="checkbox" ${sel.auto[k] ? 'checked' : ''} onchange="setSel('auto','${k}',this.checked)" /><span>${esc(nomeScatola(k))}<small>${kg ? kgTxt(kg) + ' · ' : ''}${(stato.scatole[k] || []).length} oggetti${isDep(k) ? ' · 📦 nel box' : ''}${inFurg(k) ? ' · 🚚 già nel furgone' : ''}</small></span></label>`;
-    }).join('') + controlliFormato() + controlliCarico(ksVisibili());
+      return `<label class="sel"><input type="checkbox" ${sel.auto[k] ? 'checked' : ''} onchange="setSel('auto','${k}',this.checked)" /><span>${esc(nomeScatola(k))}<small>${kg ? kgTxt(kg) + ' · ' : ''}${(stato.scatole[k] || []).length} oggetti${isDep(k) ? ' · 📦 nel box' : ''}${inFurg(k) ? ' · <b style="color:#c53030">⚠️ è anche nel furgone</b>' : ''}</small></span></label>`;
+    }).join('') + (() => {
+      const fu = candidate().filter(k => inFurg(k) && !sel.auto[k]);
+      if (!fu.length) return '';
+      return `<details class="furg-auto"><summary>🚚 Già nel furgone (${fu.length})</summary>` + fu.map(k => {
+        const m = stato.meta[k] || {}, kg = num0(m.peso);
+        return `<label class="sel barrata"><input type="checkbox" disabled /><span>${esc(nomeScatola(k))}<small>${kg ? kgTxt(kg) + ' · ' : ''}${(stato.scatole[k] || []).length} oggetti · 🚚 nel furgone</small></span></label>`;
+      }).join('') + `</details>`;
+    })() + controlliFormato() + controlliCarico(ksVisibili());
 }
 function controlliViaggi() {
   let h = `<div class="sezione">Due viaggi</div><div class="toggle"><button class="sw ${sel.dueViaggi ? 'on' : ''}" onclick="setDueViaggi(${!sel.dueViaggi})" aria-label="Dividi in due viaggi"></button><span>Dividi il furgone in due viaggi</span></div>`;
