@@ -507,7 +507,7 @@ footer {
   <h1>🧳 Oggetti in Scatola</h1>
   <div class="header-azioni">
     <button id="btn-bozza" style="background:white; color:#2b6cb0; border:none; border-radius:8px; padding:8px 12px; font-size:0.85rem; font-weight:700; cursor:pointer; white-space:nowrap;">📝 Bozza</button>
-    <button id="btn-fuori-scatola" style="background:white; color:#2b6cb0; border:none; border-radius:8px; padding:8px 12px; font-size:0.85rem; font-weight:700; cursor:pointer; white-space:nowrap;">📤 Fuori scatola</button>
+    <button id="btn-fuori-scatola" style="display:none; background:white; color:#2b6cb0; border:none; border-radius:8px; padding:8px 12px; font-size:0.85rem; font-weight:700; cursor:pointer; white-space:nowrap;">📤 Fuori scatola</button>
     <button id="btn-diretti-auto" style="background:white; color:#2b6cb0; border:none; border-radius:8px; padding:8px 12px; font-size:0.85rem; font-weight:700; cursor:pointer; white-space:nowrap;">🚗 Diretti in auto</button>
     <button id="btn-nuovo-contenitore" style="background:#fff;color:#2b6cb0;border:none;border-radius:8px;padding:8px 12px;font-size:0.85rem;font-weight:700;cursor:pointer;white-space:nowrap;">🗄️ + Contenitore</button>
     <button id="btn-nuova-scatola">+ Nuova scatola</button>
@@ -2411,7 +2411,7 @@ function aggiornaUIInterna() {
     if (aBloccata !== bBloccata) return aBloccata - bBloccata;
     return b - a;
   });
-  const chiaviSpeciali = CHIAVI_SPECIALI.filter(k => chiavi.includes(k));
+  const chiaviSpeciali = CHIAVI_SPECIALI.filter(k => chiavi.includes(k) && !(k === 'fuori' && !(stato.scatole.fuori || []).length && String(stato.scatolaAttiva) !== 'fuori'));
   const ordineChiavi = [...chiaviSpeciali, ...chiaviNumeriche];
   const totOggetti = Object.values(stato.scatole).reduce((s, a) => s + a.length, 0);
 
