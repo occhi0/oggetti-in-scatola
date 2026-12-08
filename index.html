@@ -770,7 +770,9 @@ function dupPairKey(a, b) { return [a, b].sort().join('||'); }
 let DUP = { per: {}, uguali: [], simili: [] };
 function calcolaDoppioni() {
   const lista = [];
+  const giaPartita = k => { let c = String(k), g = 0; while (stato.annidate && stato.annidate[c] && g++ < 20) c = String(stato.annidate[c]); return isPartita(c); };
   for (const [k, ogg] of Object.entries(stato.scatole)) {
+    if (giaPartita(k)) continue;
     ogg.forEach((o, idx) => { const d = dupTok(o.nome); lista.push({ k, idx, nome: o.nome, tok: d.tok, key: d.tok.length ? d.tok.slice().sort().join(' ') : d.base }); });
   }
   const per = {}, uguali = {}, simili = {};
