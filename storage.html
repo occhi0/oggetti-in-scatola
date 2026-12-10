@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Box storage – scatole</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg" />
+<meta name="theme-color" content="#2f855a" />
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: #f0f4f8; color: #1a202c; font-size: 17px; }
+  header { background: #2f855a; color: #fff; padding: 16px 16px 14px; }
+  header h1 { margin: 0; font-size: 1.35rem; }
+  header .sub { font-size: 0.9rem; opacity: 0.92; margin-top: 4px; }
+  main { max-width: 720px; margin: 0 auto; padding: 14px; }
+  .card { background: #fff; border-radius: 14px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  h2 { font-size: 1.05rem; margin: 0 0 10px; color: #276749; }
+  label { display: block; font-size: 0.85rem; color: #4a5568; margin: 8px 0 4px; }
+  input, textarea { width: 100%; font-size: 1rem; padding: 10px; border: 1px solid #cbd5e0; border-radius: 10px; font-family: inherit; }
+  textarea { min-height: 70px; resize: vertical; }
+  .misure { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .riga { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  button { font-size: 0.95rem; padding: 11px 14px; border-radius: 10px; border: 1px solid #cbd5e0; background: #fff; cursor: pointer; font-family: inherit; }
+  button.pri { background: #2f855a; color: #fff; border-color: #2f855a; font-weight: 700; }
+  button.pic { padding: 7px 10px; font-size: 0.85rem; }
+  .num { display: inline-block; min-width: 46px; text-align: center; font-weight: 800; font-size: 1.3rem; color: #fff; background: #2f855a; border-radius: 10px; padding: 4px 8px; margin-right: 10px; }
+  .sc-testa { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .sc-cont { white-space: pre-wrap; margin-top: 8px; }
+  .sc-mis { color: #718096; font-size: 0.85rem; margin-top: 6px; }
+  .vuoto { text-align: center; color: #718096; padding: 20px 0; }
+  .tot { font-size: 0.9rem; color: #2d3748; }
+  .nota { font-size: 0.8rem; color: #718096; margin-top: 8px; }
+  #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #2d3748; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 0.9rem; display: none; z-index: 10; }
+  .stampa { display: none; }
+  @media print {
+    header, .no-print, #toast, #lista { display: none !important; }
+    body { background: #fff; font-size: 11pt; }
+    main { max-width: none; padding: 0; }
+    .stampa { display: block; }
+    .stampa h1 { font-size: 16pt; margin: 0 0 4pt; }
+    .stampa p { margin: 0 0 10pt; font-size: 10pt; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border-bottom: 0.5pt solid #999; padding: 5pt 4pt; text-align: left; vertical-align: top; font-size: 10pt; }
+    th { border-bottom: 1pt solid #000; }
+    td.n { font-weight: 700; width: 30pt; }
+    td.m { width: 120pt; white-space: nowrap; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>📦 Box storage – scatole</h1>
+  <div class="sub" id="riepilogo">0 scatole</div>
+</header>
+<main>
+  <section class="card no-print" id="form-card">
+    <h2 id="form-titolo">➕ Nuova scatola n. 1</h2>
+    <label for="f-num">Numero</label>
+    <input id="f-num" type="number" inputmode="numeric" min="1" />
+    <label for="f-cont">Contenuto (in generale)</label>
+    <textarea id="f-cont" placeholder="Es. libri, decorazioni di Natale, attrezzi da giardino…"></textarea>
+    <label>Misure in cm (lunghezza × profondità × altezza)</label>
+    <div class="misure">
+      <input id="f-l" type="number" inputmode="decimal" placeholder="L" />
+      <input id="f-p" type="number" inputmode="decimal" placeholder="P" />
+      <input id="f-a" type="number" inputmode="decimal" placeholder="A" />
+    </div>
+    <div class="riga">
+      <button class="pri" id="btn-salva" onclick="salva()">💾 Salva scatola</button>
+      <button id="btn-annulla" onclick="annulla()" style="display:none">Annulla</button>
+    </div>
+  </section>
+
+  <section class="card no-print">
+    <input id="cerca" type="search" placeholder="🔍 Cerca nel contenuto o per numero" oninput="disegna()" />
+  </section>
+
+  <section id="lista"></section>
+
+  <section class="card no-print">
+    <h2>Dati</h2>
+    <div class="riga" style="margin-top:0">
+      <button onclick="window.print()">🖨️ Stampa elenco</button>
+      <button onclick="esporta()">⬇️ Esporta dati</button>
+      <button onclick="document.getElementById('f-import').click()">⬆️ Importa dati</button>
+      <input id="f-import" type="file" accept=".json,application/json" style="display:none" onchange="importa(this)" />
+    </div>
+    <div class="nota">Questi dati sono separati dalle altre app: restano solo su questo telefono. Ogni tanto fai «Esporta dati» per averne una copia.</div>
+  </section>
+
+  <section class="stampa" id="stampa"></section>
+</main>
+<div id="toast"></div>
+
+<script>
+const KEY = 'box-storage-scatole-v1';
+let dati = { scatole: [] };
+let inModifica = null;
+
+function carica() {
+  try { const s = localStorage.getItem(KEY); if (s) { const d = JSON.parse(s); if (d && Array.isArray(d.scatole)) dati = d; } } catch (e) {}
+}
+function salvaDati() {
+  try { localStorage.setItem(KEY, JSON.stringify(dati)); return true; }
+  catch (e) { toast('⚠️ Non riesco a salvare: fai subito «Esporta dati»'); return false; }
+}
+function toast(t) { const el = document.getElementById('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => el.style.display = 'none', 2600); }
+function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function num(v) { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) && n > 0 ? n : null; }
+function fmt(n) { return n.toLocaleString('it-IT', { maximumFractionDigits: 1 }); }
+function volL(s) { return (s.l && s.p && s.a) ? s.l * s.p * s.a / 1000 : 0; }
+function prossimo() { return dati.scatole.reduce((m, s) => Math.max(m, s.n), 0) + 1; }
+function ordinate() { return dati.scatole.slice().sort((a, b) => a.n - b.n); }
+function misTxt(s) { return (s.l && s.p && s.a) ? `${fmt(s.l)} × ${fmt(s.p)} × ${fmt(s.a)} cm · ${fmt(volL(s))} L` : 'misure da inserire'; }
+
+function svuotaForm() {
+  inModifica = null;
+  document.getElementById('f-num').value = prossimo();
+  ['f-cont', 'f-l', 'f-p', 'f-a'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('form-titolo').textContent = `➕ Nuova scatola n. ${prossimo()}`;
+  document.getElementById('btn-annulla').style.display = 'none';
+}
+
+function salva() {
+  const n = parseInt(document.getElementById('f-num').value, 10);
+  const cont = document.getElementById('f-cont').value.trim();
+  if (!n || n < 1) { toast('Scrivi un numero dalla 1 in su'); return; }
+  if (!cont) { toast('Scrivi cosa c\'è nella scatola'); document.getElementById('f-cont').focus(); return; }
+  if (dati.scatole.some(s => s.n === n && s !== inModifica)) { toast(`Il numero ${n} esiste già`); return; }
+  const rec = { n, cont, l: num(document.getElementById('f-l').value), p: num(document.getElementById('f-p').value), a: num(document.getElementById('f-a').value) };
+  if (inModifica) Object.assign(inModifica, rec); else dati.scatole.push(rec);
+  const eraModifica = !!inModifica;
+  if (salvaDati()) toast(eraModifica ? `✅ Scatola ${n} aggiornata` : `✅ Scatola ${n} salvata`);
+  svuotaForm(); disegna();
+}
+
+function modifica(n) {
+  const s = dati.scatole.find(x => x.n === n); if (!s) return;
+  inModifica = s;
+  document.getElementById('f-num').value = s.n;
+  document.getElementById('f-cont').value = s.cont;
+  document.getElementById('f-l').value = s.l || '';
+  document.getElementById('f-p').value = s.p || '';
+  document.getElementById('f-a').value = s.a || '';
+  document.getElementById('form-titolo').textContent = `✏️ Modifica scatola n. ${s.n}`;
+  document.getElementById('btn-annulla').style.display = '';
+  document.getElementById('form-card').scrollIntoView({ behavior: 'smooth' });
+}
+function annulla() { svuotaForm(); }
+
+function elimina(n) {
+  if (!confirm(`Eliminare la scatola ${n}?`)) return;
+  dati.scatole = dati.scatole.filter(s => s.n !== n);
+  if (inModifica && inModifica.n === n) svuotaForm();
+  salvaDati(); disegna(); svuotaForm(); toast(`🗑️ Scatola ${n} eliminata`);
+}
+
+function disegna() {
+  const q = document.getElementById('cerca').value.trim().toLowerCase();
+  const tutte = ordinate();
+  const lista = q ? tutte.filter(s => String(s.n) === q || s.cont.toLowerCase().includes(q)) : tutte;
+  const vt = tutte.reduce((a, s) => a + volL(s), 0);
+  document.getElementById('riepilogo').textContent = `${tutte.length} ${tutte.length === 1 ? 'scatola' : 'scatole'}` + (vt ? ` · ${fmt(vt)} L (${fmt(vt / 1000)} m³)` : '');
+  const el = document.getElementById('lista');
+  if (!tutte.length) el.innerHTML = '<div class="card vuoto">Nessuna scatola ancora. Inizia dalla n. 1 qui sopra.</div>';
+  else if (!lista.length) el.innerHTML = '<div class="card vuoto">Nessuna scatola trovata.</div>';
+  else el.innerHTML = lista.map(s => `<div class="card"><div class="sc-testa"><div><span class="num">${s.n}</span></div><div class="no-print" style="display:flex;gap:6px"><button class="pic" onclick="modifica(${s.n})">✏️ Modifica</button><button class="pic" onclick="elimina(${s.n})">🗑️</button></div></div><div class="sc-cont">${esc(s.cont)}</div><div class="sc-mis">📐 ${misTxt(s)}</div></div>`).join('');
+  const oggi = new Date().toLocaleDateString('it-IT');
+  document.getElementById('stampa').innerHTML = `<h1>Box storage – elenco scatole</h1><p>${tutte.length} scatole${vt ? ' · ' + fmt(vt / 1000) + ' m³' : ''} · stampato il ${oggi}</p><table><thead><tr><th>N.</th><th>Contenuto</th><th>Misure</th></tr></thead><tbody>${tutte.map(s => `<tr><td class="n">${s.n}</td><td>${esc(s.cont).replace(/\n/g, '<br>')}</td><td class="m">${(s.l && s.p && s.a) ? `${fmt(s.l)}×${fmt(s.p)}×${fmt(s.a)} cm` : ''}</td></tr>`).join('')}</tbody></table>`;
+}
+
+function esporta() {
+  const blob = new Blob([JSON.stringify(dati, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `box-storage-scatole-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast('⬇️ Copia scaricata');
+}
+function importa(inp) {
+  const f = inp.files && inp.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const d = JSON.parse(r.result);
+      if (!d || !Array.isArray(d.scatole)) throw new Error('formato');
+      if (dati.scatole.length && !confirm(`Sostituire le ${dati.scatole.length} scatole attuali con le ${d.scatole.length} del file?`)) return;
+      dati = { scatole: d.scatole.filter(s => s && s.n) };
+      salvaDati(); svuotaForm(); disegna(); toast(`⬆️ ${dati.scatole.length} scatole caricate`);
+    } catch (e) { toast('File non valido'); }
+    inp.value = '';
+  };
+  r.readAsText(f);
+}
+
+carica(); svuotaForm(); disegna();
+</script>
+</body>
+</html>
