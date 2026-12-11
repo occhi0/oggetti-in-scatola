@@ -2125,13 +2125,13 @@ function psSelezionaBloccate(v) {
   renderPianoStorage();
 }
 function psChiavi() {
-  const num = Object.keys(stato.scatole).filter(k => !isChiaveSpeciale(k) && !isDepositata(k) && !isAnnidata(k)).sort((a, b) => Number(a) - Number(b));
+  const num = Object.keys(stato.scatole).filter(k => !isChiaveSpeciale(k) && !isDepositata(k) && !isAnnidata(k) && !isPartita(k)).sort((a, b) => Number(a) - Number(b));
   const spe = CHIAVI_SPECIALI.filter(k => k !== 'auto' && !isDepositata(k) && stato.scatole[k] && (volumeLitri(stato.meta[k]) > 0 || pesoKg(stato.meta[k]) > 0));
   return [...num, ...spe];
 }
 function psCalcola() {
   const L = num0(stato.storage.l), P = num0(stato.storage.p), H = num0(stato.storage.h);
-  const scelte = Object.keys(stato.scatole).filter(k => psBox(k).in);
+  const scelte = Object.keys(stato.scatole).filter(k => psBox(k).in && !isPartita(k));
   const items = [], senzaMisure = [];
   scelte.forEach(k => {
     const m = stato.meta[k] || {};
@@ -2277,7 +2277,7 @@ function psFinita(str, g) {
   mostraToast('✅ Colonna finita');
 }
 function psStampaDepositate() {
-  const keys = Object.keys(stato.scatole).filter(k => isDepositata(k) && !isAnnidata(k)).map(k => isChiaveSpeciale(k) ? k : Number(k));
+  const keys = Object.keys(stato.scatole).filter(k => isDepositata(k) && !isAnnidata(k) && !isPartita(k)).map(k => isChiaveSpeciale(k) ? k : Number(k));
   if (!keys.length) { mostraToast('Nessuna scatola nel box storage'); return; }
   esportaScatole(keys);
 }
@@ -2303,7 +2303,7 @@ function renderPianoStorage() {
   const el = document.getElementById('piano-storage');
   if (!el) return;
   const chiavi = psChiavi();
-  const depositate = Object.keys(stato.scatole).filter(k => isDepositata(k) && !isAnnidata(k)).sort((a, b) => String(a).localeCompare(String(b), 'it', { numeric: true }));
+  const depositate = Object.keys(stato.scatole).filter(k => isDepositata(k) && !isAnnidata(k) && !isPartita(k)).sort((a, b) => String(a).localeCompare(String(b), 'it', { numeric: true }));
   if (chiavi.length === 0 && depositate.length === 0) { el.style.display = 'none'; return; }
   el.style.display = 'block';
   const aperto = el.open;
